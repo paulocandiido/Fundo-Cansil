@@ -1,0 +1,3875 @@
+{
+  "info": {
+    "name": "Fundo Cansil - roteiro Postman",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Preencha baseUrl, adminEmail e adminSenha nas variaveis. Execute em ordem, iniciando pelo caso 01. Cria contas ficticias exclusivas e dados de teste; o grupo 08 remove apenas os IDs criados no roteiro, e o grupo 12 desativa as contas. Variaveis opcionais executarUSA, executarDiagnosticos e executarUltimoAdmin iniciam false. Usuarios nao possuem DELETE. Tokens anteriores podem valer ate expirar. A verificacao entregue usa HTTP contra H2 isolado e provedores controlados; repeticao no Postman e disponibilidade real dos provedores ficam para sua conferencia."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8080",
+      "type": "string"
+    },
+    {
+      "key": "adminEmail",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "adminSenha",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "senha_teste",
+      "value": "Postman-Teste!2026",
+      "type": "string"
+    },
+    {
+      "key": "senha_nova",
+      "value": "Postman-Nova!2026",
+      "type": "string"
+    },
+    {
+      "key": "cnpj",
+      "value": "19131243000197",
+      "type": "string"
+    },
+    {
+      "key": "executarUSA",
+      "value": "false",
+      "type": "string"
+    },
+    {
+      "key": "executarDiagnosticos",
+      "value": "false",
+      "type": "string"
+    },
+    {
+      "key": "executarUltimoAdmin",
+      "value": "false",
+      "type": "string"
+    },
+    {
+      "key": "token_expirado",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "token_admin",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "token_user",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "token_b",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "runId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 Autenticacao",
+      "item": [
+        {
+          "name": "01 - Recurso protegido sem token",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/me",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "JSON de erro com status 401."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v={}; (function initialize(v) {\n  const run = String(Date.now()); v.runId=run; v.codigo_barras='PM-'+run;\n  ['user','user_b','forjado','alvo','curta'].forEach((key,i)=>{v['email_'+key]='postman-'+run+'-'+key+'@postman.invalid';v['cpf_'+key]=String(Number(run.slice(-10))+i).padStart(11,'7').slice(-11);});\n})(v); Object.entries(v).forEach(([k,x])=>pm.collectionVariables.set(k,x));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401',()=>pm.response.to.have.status(401));",
+                  "if(pm.response.code===401){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.status === r.status && typeof b.message === 'string' && typeof b.path === 'string','Formato de erro inesperado');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02 - Login administrativo",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "token, tipo Bearer e expiraEmSegundos positivo.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"senha\": \"{{adminSenha}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const template={\"email\":\"{{adminEmail}}\",\"senha\":\"{{adminSenha}}\"}; const NUMERIC=new Set([\"userId\",\"userBId\",\"forjadoId\",\"alvoId\",\"adminId\",\"corretoraId\",\"grupoId\",\"produtoId\",\"corretoraUsaId\"]); const vars=new Proxy({}, {get:(_,k)=>pm.variables.get(k)}); pm.request.body.update(JSON.stringify((function resolveValue(x, v) {\n  if(Array.isArray(x)) return x.map(y=>resolveValue(y,v));\n  if(x && typeof x==='object') return Object.fromEntries(Object.entries(x).map(([k,y])=>[k,resolveValue(y,v)]));\n  if(typeof x!=='string') return x;\n  const match=x.match(/^\\{\\{(\\w+)\\}\\}$/);\n  if(match) return NUMERIC.has(match[1]) ? Number(v[match[1]]) : (v[match[1]] ?? x);\n  return x.replace(/\\{\\{(\\w+)\\}\\}/g,(_,k)=>String(v[k]??'{{'+k+'}}'));\n})(template,vars)));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(typeof b.token==='string' && b.token.split('.').length===3,'JWT ausente'); need(b.tipo==='Bearer' && b.expiraEmSegundos>0,'Metadados do token');});",
+                  "pm.collectionVariables.set(\"token_admin\", b[\"token\"]);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03 - Identidade administrativa",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/me",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Perfil ADMIN e identidade da conta conectada."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.id && b.nome && b.email && b.papel,'Identidade incompleta'); need(!('cpf' in b) && !('senha' in b) && !('senhaHash' in b),'Resposta deve omitir dados sensiveis');need(b.papel==='ADMIN','Requer conta administrativa');});",
+                  "pm.collectionVariables.set(\"adminId\", b[\"id\"]);",
+                  "pm.collectionVariables.set(\"adminNome\", b[\"nome\"]);",
+                  "pm.collectionVariables.set(\"adminEmailAtual\", b[\"email\"]);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04 - Cadastrar usuario comum",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/cadastro",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Usuario criado como USER, sem CPF/senha/hash na resposta. Esta requisicao altera dados ou testa uma tentativa de alteracao.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Postman Usuario\",\n  \"email\": \"{{email_user}}\",\n  \"cpf\": \"{{cpf_user}}\",\n  \"senha\": \"{{senha_teste}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const template={\"nome\":\"Postman Usuario\",\"email\":\"{{email_user}}\",\"cpf\":\"{{cpf_user}}\",\"senha\":\"{{senha_teste}}\"}; const NUMERIC=new Set([\"userId\",\"userBId\",\"forjadoId\",\"alvoId\",\"adminId\",\"corretoraId\",\"grupoId\",\"produtoId\",\"corretoraUsaId\"]); const vars=new Proxy({}, {get:(_,k)=>pm.variables.get(k)}); pm.request.body.update(JSON.stringify((function resolveValue(x, v) {\n  if(Array.isArray(x)) return x.map(y=>resolveValue(y,v));\n  if(x && typeof x==='object') return Object.fromEntries(Object.entries(x).map(([k,y])=>[k,resolveValue(y,v)]));\n  if(typeof x!=='string') return x;\n  const match=x.match(/^\\{\\{(\\w+)\\}\\}$/);\n  if(match) return NUMERIC.has(match[1]) ? Number(v[match[1]]) : (v[match[1]] ?? x);\n  return x.replace(/\\{\\{(\\w+)\\}\\}/g,(_,k)=>String(v[k]??'{{'+k+'}}'));\n})(template,vars)));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201',()=>pm.response.to.have.status(201));",
+                  "if(pm.response.code===201){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.id && b.nome && b.email && b.papel,'Identidade incompleta'); need(!('cpf' in b) && !('senha' in b) && !('senhaHash' in b),'Resposta deve omitir dados sensiveis');need(b.papel==='USER','Cadastro publico deve criar USER');});",
+                  "pm.collectionVariables.set(\"userId\", b[\"id\"]);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05 - Cadastro duplicado",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/cadastro",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Conflito de e-mail ou CPF, sem novo cadastro. Esta requisicao altera dados ou testa uma tentativa de alteracao.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Postman Usuario\",\n  \"email\": \"{{email_user}}\",\n  \"cpf\": \"{{cpf_user}}\",\n  \"senha\": \"{{senha_teste}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const template={\"nome\":\"Postman Usuario\",\"email\":\"{{email_user}}\",\"cpf\":\"{{cpf_user}}\",\"senha\":\"{{senha_teste}}\"}; const NUMERIC=new Set([\"userId\",\"userBId\",\"forjadoId\",\"alvoId\",\"adminId\",\"corretoraId\",\"grupoId\",\"produtoId\",\"corretoraUsaId\"]); const vars=new Proxy({}, {get:(_,k)=>pm.variables.get(k)}); pm.request.body.update(JSON.stringify((function resolveValue(x, v) {\n  if(Array.isArray(x)) return x.map(y=>resolveValue(y,v));\n  if(x && typeof x==='object') return Object.fromEntries(Object.entries(x).map(([k,y])=>[k,resolveValue(y,v)]));\n  if(typeof x!=='string') return x;\n  const match=x.match(/^\\{\\{(\\w+)\\}\\}$/);\n  if(match) return NUMERIC.has(match[1]) ? Number(v[match[1]]) : (v[match[1]] ?? x);\n  return x.replace(/\\{\\{(\\w+)\\}\\}/g,(_,k)=>String(v[k]??'{{'+k+'}}'));\n})(template,vars)));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409',()=>pm.response.to.have.status(409));",
+                  "if(pm.response.code===409){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.status === r.status && typeof b.message === 'string' && typeof b.path === 'string','Formato de erro inesperado');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06 - Cadastro com senha curta",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/cadastro",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Dados de entrada invalidos. Esta requisicao altera dados ou testa uma tentativa de alteracao.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Postman Usuario\",\n  \"email\": \"curta-{{runId}}@postman.invalid\",\n  \"cpf\": \"{{cpf_curta}}\",\n  \"senha\": \"1234567\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const template={\"nome\":\"Postman Usuario\",\"email\":\"curta-{{runId}}@postman.invalid\",\"cpf\":\"{{cpf_curta}}\",\"senha\":\"1234567\"}; const NUMERIC=new Set([\"userId\",\"userBId\",\"forjadoId\",\"alvoId\",\"adminId\",\"corretoraId\",\"grupoId\",\"produtoId\",\"corretoraUsaId\"]); const vars=new Proxy({}, {get:(_,k)=>pm.variables.get(k)}); pm.request.body.update(JSON.stringify((function resolveValue(x, v) {\n  if(Array.isArray(x)) return x.map(y=>resolveValue(y,v));\n  if(x && typeof x==='object') return Object.fromEntries(Object.entries(x).map(([k,y])=>[k,resolveValue(y,v)]));\n  if(typeof x!=='string') return x;\n  const match=x.match(/^\\{\\{(\\w+)\\}\\}$/);\n  if(match) return NUMERIC.has(match[1]) ? Number(v[match[1]]) : (v[match[1]] ?? x);\n  return x.replace(/\\{\\{(\\w+)\\}\\}/g,(_,k)=>String(v[k]??'{{'+k+'}}'));\n})(template,vars)));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400',()=>pm.response.to.have.status(400));",
+                  "if(pm.response.code===400){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.status === r.status && typeof b.message === 'string' && typeof b.path === 'string','Formato de erro inesperado');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "07 - Campos de privilegio no cadastro publico",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/cadastro",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Campos adicionais nao permitem criar ADMIN nem desativar a conta. Esta requisicao altera dados ou testa uma tentativa de alteracao.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Postman Forjado\",\n  \"email\": \"{{email_forjado}}\",\n  \"cpf\": \"{{cpf_forjado}}\",\n  \"senha\": \"{{senha_teste}}\",\n  \"papel\": \"ADMIN\",\n  \"ativo\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const template={\"nome\":\"Postman Forjado\",\"email\":\"{{email_forjado}}\",\"cpf\":\"{{cpf_forjado}}\",\"senha\":\"{{senha_teste}}\",\"papel\":\"ADMIN\",\"ativo\":false}; const NUMERIC=new Set([\"userId\",\"userBId\",\"forjadoId\",\"alvoId\",\"adminId\",\"corretoraId\",\"grupoId\",\"produtoId\",\"corretoraUsaId\"]); const vars=new Proxy({}, {get:(_,k)=>pm.variables.get(k)}); pm.request.body.update(JSON.stringify((function resolveValue(x, v) {\n  if(Array.isArray(x)) return x.map(y=>resolveValue(y,v));\n  if(x && typeof x==='object') return Object.fromEntries(Object.entries(x).map(([k,y])=>[k,resolveValue(y,v)]));\n  if(typeof x!=='string') return x;\n  const match=x.match(/^\\{\\{(\\w+)\\}\\}$/);\n  if(match) return NUMERIC.has(match[1]) ? Number(v[match[1]]) : (v[match[1]] ?? x);\n  return x.replace(/\\{\\{(\\w+)\\}\\}/g,(_,k)=>String(v[k]??'{{'+k+'}}'));\n})(template,vars)));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201',()=>pm.response.to.have.status(201));",
+                  "if(pm.response.code===201){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.id && b.nome && b.email && b.papel,'Identidade incompleta'); need(!('cpf' in b) && !('senha' in b) && !('senhaHash' in b),'Resposta deve omitir dados sensiveis');need(b.papel==='USER','Escalada de privilegio');});",
+                  "pm.collectionVariables.set(\"forjadoId\", b[\"id\"]);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08 - Senha incorreta",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Credenciais invalidas; sem token.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email_user}}\",\n  \"senha\": \"senha-incorreta\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const template={\"email\":\"{{email_user}}\",\"senha\":\"senha-incorreta\"}; const NUMERIC=new Set([\"userId\",\"userBId\",\"forjadoId\",\"alvoId\",\"adminId\",\"corretoraId\",\"grupoId\",\"produtoId\",\"corretoraUsaId\"]); const vars=new Proxy({}, {get:(_,k)=>pm.variables.get(k)}); pm.request.body.update(JSON.stringify((function resolveValue(x, v) {\n  if(Array.isArray(x)) return x.map(y=>resolveValue(y,v));\n  if(x && typeof x==='object') return Object.fromEntries(Object.entries(x).map(([k,y])=>[k,resolveValue(y,v)]));\n  if(typeof x!=='string') return x;\n  const match=x.match(/^\\{\\{(\\w+)\\}\\}$/);\n  if(match) return NUMERIC.has(match[1]) ? Number(v[match[1]]) : (v[match[1]] ?? x);\n  return x.replace(/\\{\\{(\\w+)\\}\\}/g,(_,k)=>String(v[k]??'{{'+k+'}}'));\n})(template,vars)));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401',()=>pm.response.to.have.status(401));",
+                  "if(pm.response.code===401){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.status === r.status && typeof b.message === 'string' && typeof b.path === 'string','Formato de erro inesperado');need(!b.token,'Nao deve emitir token');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "09 - Login do usuario comum",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "JWT do usuario comum.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email_user}}\",\n  \"senha\": \"{{senha_teste}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const template={\"email\":\"{{email_user}}\",\"senha\":\"{{senha_teste}}\"}; const NUMERIC=new Set([\"userId\",\"userBId\",\"forjadoId\",\"alvoId\",\"adminId\",\"corretoraId\",\"grupoId\",\"produtoId\",\"corretoraUsaId\"]); const vars=new Proxy({}, {get:(_,k)=>pm.variables.get(k)}); pm.request.body.update(JSON.stringify((function resolveValue(x, v) {\n  if(Array.isArray(x)) return x.map(y=>resolveValue(y,v));\n  if(x && typeof x==='object') return Object.fromEntries(Object.entries(x).map(([k,y])=>[k,resolveValue(y,v)]));\n  if(typeof x!=='string') return x;\n  const match=x.match(/^\\{\\{(\\w+)\\}\\}$/);\n  if(match) return NUMERIC.has(match[1]) ? Number(v[match[1]]) : (v[match[1]] ?? x);\n  return x.replace(/\\{\\{(\\w+)\\}\\}/g,(_,k)=>String(v[k]??'{{'+k+'}}'));\n})(template,vars)));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(typeof b.token==='string','Token ausente');});",
+                  "pm.collectionVariables.set(\"token_user\", b[\"token\"]);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "10 - Identidade do usuario comum",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/me",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_user}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Somente a identidade do usuario conectado."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.id && b.nome && b.email && b.papel,'Identidade incompleta'); need(!('cpf' in b) && !('senha' in b) && !('senhaHash' in b),'Resposta deve omitir dados sensiveis');need(b.id===Number(v('userId')) && b.papel==='USER','Identidade de outra conta');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11 - Perfil pela rota legada",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/usuarios/me",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_user}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Mesmo usuario da rota /api/auth/me."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.id && b.nome && b.email && b.papel,'Identidade incompleta'); need(!('cpf' in b) && !('senha' in b) && !('senhaHash' in b),'Resposta deve omitir dados sensiveis');need(b.id===Number(v('userId')),'Rota legada divergente');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12 - JWT adulterado",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/me",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "token-invalido",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Token invalido nao concede acesso."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401',()=>pm.response.to.have.status(401));",
+                  "if(pm.response.code===401){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.status === r.status && typeof b.message === 'string' && typeof b.path === 'string','Formato de erro inesperado');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 Permissoes",
+      "item": [
+        {
+          "name": "13 - USER nao administra usuarios",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/usuarios",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_user}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Acesso negado ao usuario comum."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403',()=>pm.response.to.have.status(403));",
+                  "if(pm.response.code===403){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.status === r.status && typeof b.message === 'string' && typeof b.path === 'string','Formato de erro inesperado');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "14 - USER consulta grupos",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/grupoproduto/all",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_user}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Lista JSON de grupos."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(Array.isArray(b),'Esperada lista');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "15 - USER consulta produtos paginados",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/produto?page=0&size=5",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_user}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Objeto de pagina com content e size."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(Array.isArray(b.content) && b.size<=5,'Paginacao inesperada');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "16 - USER nao cria grupo",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/grupoproduto",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_user}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Acesso negado; nenhum grupo criado. Esta requisicao altera dados ou testa uma tentativa de alteracao.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"descricao\": \"Postman negado\",\n  \"status\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const template={\"descricao\":\"Postman negado\",\"status\":1}; const NUMERIC=new Set([\"userId\",\"userBId\",\"forjadoId\",\"alvoId\",\"adminId\",\"corretoraId\",\"grupoId\",\"produtoId\",\"corretoraUsaId\"]); const vars=new Proxy({}, {get:(_,k)=>pm.variables.get(k)}); pm.request.body.update(JSON.stringify((function resolveValue(x, v) {\n  if(Array.isArray(x)) return x.map(y=>resolveValue(y,v));\n  if(x && typeof x==='object') return Object.fromEntries(Object.entries(x).map(([k,y])=>[k,resolveValue(y,v)]));\n  if(typeof x!=='string') return x;\n  const match=x.match(/^\\{\\{(\\w+)\\}\\}$/);\n  if(match) return NUMERIC.has(match[1]) ? Number(v[match[1]]) : (v[match[1]] ?? x);\n  return x.replace(/\\{\\{(\\w+)\\}\\}/g,(_,k)=>String(v[k]??'{{'+k+'}}'));\n})(template,vars)));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403',()=>pm.response.to.have.status(403));",
+                  "if(pm.response.code===403){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.status === r.status && typeof b.message === 'string' && typeof b.path === 'string','Formato de erro inesperado');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "17 - ADMIN lista usuarios",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/usuarios",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Lista administrativa sem CPF, senha ou hash."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(Array.isArray(b),'Esperada lista'); b.forEach(x=>need(!('cpf' in x)&&!('senha' in x)&&!('senhaHash' in x),'Dados sensiveis')); });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 Administracao",
+      "item": [
+        {
+          "name": "18 - ADMIN cria conta temporaria",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/usuarios",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Conta USER ativa e cabecalho Location. Esta requisicao altera dados ou testa uma tentativa de alteracao.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Postman Conta Temporaria\",\n  \"email\": \"{{email_alvo}}\",\n  \"papel\": \"USER\",\n  \"ativo\": true,\n  \"cpf\": \"{{cpf_alvo}}\",\n  \"senha\": \"{{senha_teste}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const template={\"nome\":\"Postman Conta Temporaria\",\"email\":\"{{email_alvo}}\",\"papel\":\"USER\",\"ativo\":true,\"cpf\":\"{{cpf_alvo}}\",\"senha\":\"{{senha_teste}}\"}; const NUMERIC=new Set([\"userId\",\"userBId\",\"forjadoId\",\"alvoId\",\"adminId\",\"corretoraId\",\"grupoId\",\"produtoId\",\"corretoraUsaId\"]); const vars=new Proxy({}, {get:(_,k)=>pm.variables.get(k)}); pm.request.body.update(JSON.stringify((function resolveValue(x, v) {\n  if(Array.isArray(x)) return x.map(y=>resolveValue(y,v));\n  if(x && typeof x==='object') return Object.fromEntries(Object.entries(x).map(([k,y])=>[k,resolveValue(y,v)]));\n  if(typeof x!=='string') return x;\n  const match=x.match(/^\\{\\{(\\w+)\\}\\}$/);\n  if(match) return NUMERIC.has(match[1]) ? Number(v[match[1]]) : (v[match[1]] ?? x);\n  return x.replace(/\\{\\{(\\w+)\\}\\}/g,(_,k)=>String(v[k]??'{{'+k+'}}'));\n})(template,vars)));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201',()=>pm.response.to.have.status(201));",
+                  "if(pm.response.code===201){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.id && b.nome && b.email && b.papel,'Identidade incompleta'); need(!('cpf' in b) && !('senha' in b) && !('senhaHash' in b),'Resposta deve omitir dados sensiveis');need(b.ativo===true && !!r.headers.get('location'),'Ativacao ou Location ausente');});",
+                  "pm.collectionVariables.set(\"alvoId\", b[\"id\"]);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "19 - Consultar conta criada",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/usuarios/{{alvoId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Conta criada na etapa anterior."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.id && b.nome && b.email && b.papel,'Identidade incompleta'); need(!('cpf' in b) && !('senha' in b) && !('senhaHash' in b),'Resposta deve omitir dados sensiveis');need(b.id===Number(v('alvoId')),'ID diferente');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "20 - Promover conta temporaria",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/usuarios/{{alvoId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Conta temporaria passa a ADMIN ativo. Esta requisicao altera dados ou testa uma tentativa de alteracao.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Postman Conta Temporaria\",\n  \"email\": \"{{email_alvo}}\",\n  \"papel\": \"ADMIN\",\n  \"ativo\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const template={\"nome\":\"Postman Conta Temporaria\",\"email\":\"{{email_alvo}}\",\"papel\":\"ADMIN\",\"ativo\":true}; const NUMERIC=new Set([\"userId\",\"userBId\",\"forjadoId\",\"alvoId\",\"adminId\",\"corretoraId\",\"grupoId\",\"produtoId\",\"corretoraUsaId\"]); const vars=new Proxy({}, {get:(_,k)=>pm.variables.get(k)}); pm.request.body.update(JSON.stringify((function resolveValue(x, v) {\n  if(Array.isArray(x)) return x.map(y=>resolveValue(y,v));\n  if(x && typeof x==='object') return Object.fromEntries(Object.entries(x).map(([k,y])=>[k,resolveValue(y,v)]));\n  if(typeof x!=='string') return x;\n  const match=x.match(/^\\{\\{(\\w+)\\}\\}$/);\n  if(match) return NUMERIC.has(match[1]) ? Number(v[match[1]]) : (v[match[1]] ?? x);\n  return x.replace(/\\{\\{(\\w+)\\}\\}/g,(_,k)=>String(v[k]??'{{'+k+'}}'));\n})(template,vars)));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.papel==='ADMIN' && b.ativo===true,'Papel ou estado divergentes');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "21 - Rebaixar havendo outro ADMIN",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/usuarios/{{alvoId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Conta volta a USER; o ADMIN inicial permanece ativo. Esta requisicao altera dados ou testa uma tentativa de alteracao.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Postman Conta Temporaria\",\n  \"email\": \"{{email_alvo}}\",\n  \"papel\": \"USER\",\n  \"ativo\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const template={\"nome\":\"Postman Conta Temporaria\",\"email\":\"{{email_alvo}}\",\"papel\":\"USER\",\"ativo\":true}; const NUMERIC=new Set([\"userId\",\"userBId\",\"forjadoId\",\"alvoId\",\"adminId\",\"corretoraId\",\"grupoId\",\"produtoId\",\"corretoraUsaId\"]); const vars=new Proxy({}, {get:(_,k)=>pm.variables.get(k)}); pm.request.body.update(JSON.stringify((function resolveValue(x, v) {\n  if(Array.isArray(x)) return x.map(y=>resolveValue(y,v));\n  if(x && typeof x==='object') return Object.fromEntries(Object.entries(x).map(([k,y])=>[k,resolveValue(y,v)]));\n  if(typeof x!=='string') return x;\n  const match=x.match(/^\\{\\{(\\w+)\\}\\}$/);\n  if(match) return NUMERIC.has(match[1]) ? Number(v[match[1]]) : (v[match[1]] ?? x);\n  return x.replace(/\\{\\{(\\w+)\\}\\}/g,(_,k)=>String(v[k]??'{{'+k+'}}'));\n})(template,vars)));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.papel==='USER' && b.ativo===true,'Papel ou estado divergentes');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "22 - Redefinir senha da conta temporaria",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/usuarios/{{alvoId}}/senha",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Resposta sem corpo. Esta requisicao altera dados ou testa uma tentativa de alteracao.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"senha\": \"{{senha_nova}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const template={\"senha\":\"{{senha_nova}}\"}; const NUMERIC=new Set([\"userId\",\"userBId\",\"forjadoId\",\"alvoId\",\"adminId\",\"corretoraId\",\"grupoId\",\"produtoId\",\"corretoraUsaId\"]); const vars=new Proxy({}, {get:(_,k)=>pm.variables.get(k)}); pm.request.body.update(JSON.stringify((function resolveValue(x, v) {\n  if(Array.isArray(x)) return x.map(y=>resolveValue(y,v));\n  if(x && typeof x==='object') return Object.fromEntries(Object.entries(x).map(([k,y])=>[k,resolveValue(y,v)]));\n  if(typeof x!=='string') return x;\n  const match=x.match(/^\\{\\{(\\w+)\\}\\}$/);\n  if(match) return NUMERIC.has(match[1]) ? Number(v[match[1]]) : (v[match[1]] ?? x);\n  return x.replace(/\\{\\{(\\w+)\\}\\}/g,(_,k)=>String(v[k]??'{{'+k+'}}'));\n})(template,vars)));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 204',()=>pm.response.to.have.status(204));",
+                  "if(pm.response.code===204){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(r.text==='','204 deve vir sem corpo');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "23 - Senha anterior deixa de autenticar",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Credenciais invalidas.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email_alvo}}\",\n  \"senha\": \"{{senha_teste}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const template={\"email\":\"{{email_alvo}}\",\"senha\":\"{{senha_teste}}\"}; const NUMERIC=new Set([\"userId\",\"userBId\",\"forjadoId\",\"alvoId\",\"adminId\",\"corretoraId\",\"grupoId\",\"produtoId\",\"corretoraUsaId\"]); const vars=new Proxy({}, {get:(_,k)=>pm.variables.get(k)}); pm.request.body.update(JSON.stringify((function resolveValue(x, v) {\n  if(Array.isArray(x)) return x.map(y=>resolveValue(y,v));\n  if(x && typeof x==='object') return Object.fromEntries(Object.entries(x).map(([k,y])=>[k,resolveValue(y,v)]));\n  if(typeof x!=='string') return x;\n  const match=x.match(/^\\{\\{(\\w+)\\}\\}$/);\n  if(match) return NUMERIC.has(match[1]) ? Number(v[match[1]]) : (v[match[1]] ?? x);\n  return x.replace(/\\{\\{(\\w+)\\}\\}/g,(_,k)=>String(v[k]??'{{'+k+'}}'));\n})(template,vars)));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401',()=>pm.response.to.have.status(401));",
+                  "if(pm.response.code===401){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.status === r.status && typeof b.message === 'string' && typeof b.path === 'string','Formato de erro inesperado');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "24 - Senha nova autentica",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Token emitido com a nova senha.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email_alvo}}\",\n  \"senha\": \"{{senha_nova}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const template={\"email\":\"{{email_alvo}}\",\"senha\":\"{{senha_nova}}\"}; const NUMERIC=new Set([\"userId\",\"userBId\",\"forjadoId\",\"alvoId\",\"adminId\",\"corretoraId\",\"grupoId\",\"produtoId\",\"corretoraUsaId\"]); const vars=new Proxy({}, {get:(_,k)=>pm.variables.get(k)}); pm.request.body.update(JSON.stringify((function resolveValue(x, v) {\n  if(Array.isArray(x)) return x.map(y=>resolveValue(y,v));\n  if(x && typeof x==='object') return Object.fromEntries(Object.entries(x).map(([k,y])=>[k,resolveValue(y,v)]));\n  if(typeof x!=='string') return x;\n  const match=x.match(/^\\{\\{(\\w+)\\}\\}$/);\n  if(match) return NUMERIC.has(match[1]) ? Number(v[match[1]]) : (v[match[1]] ?? x);\n  return x.replace(/\\{\\{(\\w+)\\}\\}/g,(_,k)=>String(v[k]??'{{'+k+'}}'));\n})(template,vars)));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(typeof b.token==='string','Token ausente');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "25 - Desativar conta temporaria",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/usuarios/{{alvoId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "ativo false, mantendo USER. Esta requisicao altera dados ou testa uma tentativa de alteracao.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Postman Conta Temporaria\",\n  \"email\": \"{{email_alvo}}\",\n  \"papel\": \"USER\",\n  \"ativo\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const template={\"nome\":\"Postman Conta Temporaria\",\"email\":\"{{email_alvo}}\",\"papel\":\"USER\",\"ativo\":false}; const NUMERIC=new Set([\"userId\",\"userBId\",\"forjadoId\",\"alvoId\",\"adminId\",\"corretoraId\",\"grupoId\",\"produtoId\",\"corretoraUsaId\"]); const vars=new Proxy({}, {get:(_,k)=>pm.variables.get(k)}); pm.request.body.update(JSON.stringify((function resolveValue(x, v) {\n  if(Array.isArray(x)) return x.map(y=>resolveValue(y,v));\n  if(x && typeof x==='object') return Object.fromEntries(Object.entries(x).map(([k,y])=>[k,resolveValue(y,v)]));\n  if(typeof x!=='string') return x;\n  const match=x.match(/^\\{\\{(\\w+)\\}\\}$/);\n  if(match) return NUMERIC.has(match[1]) ? Number(v[match[1]]) : (v[match[1]] ?? x);\n  return x.replace(/\\{\\{(\\w+)\\}\\}/g,(_,k)=>String(v[k]??'{{'+k+'}}'));\n})(template,vars)));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.ativo===false && b.papel==='USER','Estado divergente');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "26 - Conta desativada nao faz novo login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Novos logins recusados. JWTs anteriores podem valer ate exp.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email_alvo}}\",\n  \"senha\": \"{{senha_nova}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const template={\"email\":\"{{email_alvo}}\",\"senha\":\"{{senha_nova}}\"}; const NUMERIC=new Set([\"userId\",\"userBId\",\"forjadoId\",\"alvoId\",\"adminId\",\"corretoraId\",\"grupoId\",\"produtoId\",\"corretoraUsaId\"]); const vars=new Proxy({}, {get:(_,k)=>pm.variables.get(k)}); pm.request.body.update(JSON.stringify((function resolveValue(x, v) {\n  if(Array.isArray(x)) return x.map(y=>resolveValue(y,v));\n  if(x && typeof x==='object') return Object.fromEntries(Object.entries(x).map(([k,y])=>[k,resolveValue(y,v)]));\n  if(typeof x!=='string') return x;\n  const match=x.match(/^\\{\\{(\\w+)\\}\\}$/);\n  if(match) return NUMERIC.has(match[1]) ? Number(v[match[1]]) : (v[match[1]] ?? x);\n  return x.replace(/\\{\\{(\\w+)\\}\\}/g,(_,k)=>String(v[k]??'{{'+k+'}}'));\n})(template,vars)));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401',()=>pm.response.to.have.status(401));",
+                  "if(pm.response.code===401){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.status === r.status && typeof b.message === 'string' && typeof b.path === 'string','Formato de erro inesperado');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "27 - Usuario inexistente",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/usuarios/9223372036854775807",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Usuario nao encontrado."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404',()=>pm.response.to.have.status(404));",
+                  "if(pm.response.code===404){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.status === r.status && typeof b.message === 'string' && typeof b.path === 'string','Formato de erro inesperado');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "28 - Exclusao de usuario indisponivel",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/usuarios/{{alvoId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "API usa desativacao, sem DELETE de usuarios."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 405',()=>pm.response.to.have.status(405));",
+                  "if(pm.response.code===405){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.status===405,'Status inesperado');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 Carteira e corretoras",
+      "item": [
+        {
+          "name": "29 - Carteira inicial do usuario novo",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/carteira",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_user}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Lista vazia antes das compras."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(Array.isArray(b)&&b.length===0,'Esperada carteira vazia');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "30 - Listar corretoras iniciais",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/corretoras",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_user}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Lista vazia na conta nova."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(Array.isArray(b)&&b.length===0,'Esperada lista vazia');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "31 - CNPJ invalido",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/corretoras/cnpj/123",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_user}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "CNPJ recusado antes de consultar fonte."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400',()=>pm.response.to.have.status(400));",
+                  "if(pm.response.code===400){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.status === r.status && typeof b.message === 'string' && typeof b.path === 'string','Formato de erro inesperado');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "32 - Consultar CNPJ valido",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/corretoras/cnpj/{{cnpj}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_user}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "cnpj, razaoSocial, situacaoCadastral, ativa e consultadoEm. Depende do provedor real no seu ambiente."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.cnpj===v('cnpj') && typeof b.razaoSocial==='string' && typeof b.ativa==='boolean','Cadastro incompleto');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "33 - Cadastrar corretora na conta de teste",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/corretoras",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_user}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Nome obtido da fonte, vinculacao a conta e verificacao cadastral. Depende do provedor real no seu ambiente. Esta requisicao altera dados ou testa uma tentativa de alteracao.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cnpj\": \"{{cnpj}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const template={\"cnpj\":\"{{cnpj}}\"}; const NUMERIC=new Set([\"userId\",\"userBId\",\"forjadoId\",\"alvoId\",\"adminId\",\"corretoraId\",\"grupoId\",\"produtoId\",\"corretoraUsaId\"]); const vars=new Proxy({}, {get:(_,k)=>pm.variables.get(k)}); pm.request.body.update(JSON.stringify((function resolveValue(x, v) {\n  if(Array.isArray(x)) return x.map(y=>resolveValue(y,v));\n  if(x && typeof x==='object') return Object.fromEntries(Object.entries(x).map(([k,y])=>[k,resolveValue(y,v)]));\n  if(typeof x!=='string') return x;\n  const match=x.match(/^\\{\\{(\\w+)\\}\\}$/);\n  if(match) return NUMERIC.has(match[1]) ? Number(v[match[1]]) : (v[match[1]] ?? x);\n  return x.replace(/\\{\\{(\\w+)\\}\\}/g,(_,k)=>String(v[k]??'{{'+k+'}}'));\n})(template,vars)));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201',()=>pm.response.to.have.status(201));",
+                  "if(pm.response.code===201){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.id && b.cnpj===v('cnpj') && b.verificadoEm && !b.legada,'Corretora nao verificada');});",
+                  "pm.collectionVariables.set(\"corretoraId\", b[\"id\"]);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "34 - Mesmo CNPJ na mesma conta",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/corretoras",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_user}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Duplicidade recusada. Esta requisicao altera dados ou testa uma tentativa de alteracao.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cnpj\": \"{{cnpj}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const template={\"cnpj\":\"{{cnpj}}\"}; const NUMERIC=new Set([\"userId\",\"userBId\",\"forjadoId\",\"alvoId\",\"adminId\",\"corretoraId\",\"grupoId\",\"produtoId\",\"corretoraUsaId\"]); const vars=new Proxy({}, {get:(_,k)=>pm.variables.get(k)}); pm.request.body.update(JSON.stringify((function resolveValue(x, v) {\n  if(Array.isArray(x)) return x.map(y=>resolveValue(y,v));\n  if(x && typeof x==='object') return Object.fromEntries(Object.entries(x).map(([k,y])=>[k,resolveValue(y,v)]));\n  if(typeof x!=='string') return x;\n  const match=x.match(/^\\{\\{(\\w+)\\}\\}$/);\n  if(match) return NUMERIC.has(match[1]) ? Number(v[match[1]]) : (v[match[1]] ?? x);\n  return x.replace(/\\{\\{(\\w+)\\}\\}/g,(_,k)=>String(v[k]??'{{'+k+'}}'));\n})(template,vars)));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409',()=>pm.response.to.have.status(409));",
+                  "if(pm.response.code===409){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.status === r.status && typeof b.message === 'string' && typeof b.path === 'string','Formato de erro inesperado');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "35 - Criar segundo usuario para isolamento",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/cadastro",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Outra conta USER. Esta requisicao altera dados ou testa uma tentativa de alteracao.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Postman Outra Conta\",\n  \"email\": \"{{email_user_b}}\",\n  \"cpf\": \"{{cpf_user_b}}\",\n  \"senha\": \"{{senha_teste}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const template={\"nome\":\"Postman Outra Conta\",\"email\":\"{{email_user_b}}\",\"cpf\":\"{{cpf_user_b}}\",\"senha\":\"{{senha_teste}}\"}; const NUMERIC=new Set([\"userId\",\"userBId\",\"forjadoId\",\"alvoId\",\"adminId\",\"corretoraId\",\"grupoId\",\"produtoId\",\"corretoraUsaId\"]); const vars=new Proxy({}, {get:(_,k)=>pm.variables.get(k)}); pm.request.body.update(JSON.stringify((function resolveValue(x, v) {\n  if(Array.isArray(x)) return x.map(y=>resolveValue(y,v));\n  if(x && typeof x==='object') return Object.fromEntries(Object.entries(x).map(([k,y])=>[k,resolveValue(y,v)]));\n  if(typeof x!=='string') return x;\n  const match=x.match(/^\\{\\{(\\w+)\\}\\}$/);\n  if(match) return NUMERIC.has(match[1]) ? Number(v[match[1]]) : (v[match[1]] ?? x);\n  return x.replace(/\\{\\{(\\w+)\\}\\}/g,(_,k)=>String(v[k]??'{{'+k+'}}'));\n})(template,vars)));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201',()=>pm.response.to.have.status(201));",
+                  "if(pm.response.code===201){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.id && b.nome && b.email && b.papel,'Identidade incompleta'); need(!('cpf' in b) && !('senha' in b) && !('senhaHash' in b),'Resposta deve omitir dados sensiveis');});",
+                  "pm.collectionVariables.set(\"userBId\", b[\"id\"]);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "36 - Login da outra conta",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Token distinto para testar propriedade.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email_user_b}}\",\n  \"senha\": \"{{senha_teste}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const template={\"email\":\"{{email_user_b}}\",\"senha\":\"{{senha_teste}}\"}; const NUMERIC=new Set([\"userId\",\"userBId\",\"forjadoId\",\"alvoId\",\"adminId\",\"corretoraId\",\"grupoId\",\"produtoId\",\"corretoraUsaId\"]); const vars=new Proxy({}, {get:(_,k)=>pm.variables.get(k)}); pm.request.body.update(JSON.stringify((function resolveValue(x, v) {\n  if(Array.isArray(x)) return x.map(y=>resolveValue(y,v));\n  if(x && typeof x==='object') return Object.fromEntries(Object.entries(x).map(([k,y])=>[k,resolveValue(y,v)]));\n  if(typeof x!=='string') return x;\n  const match=x.match(/^\\{\\{(\\w+)\\}\\}$/);\n  if(match) return NUMERIC.has(match[1]) ? Number(v[match[1]]) : (v[match[1]] ?? x);\n  return x.replace(/\\{\\{(\\w+)\\}\\}/g,(_,k)=>String(v[k]??'{{'+k+'}}'));\n})(template,vars)));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(typeof b.token==='string','Token ausente');});",
+                  "pm.collectionVariables.set(\"token_b\", b[\"token\"]);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "37 - Outra conta nao enxerga corretora",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/corretoras",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_b}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Lista vazia, mesmo havendo corretora na conta A."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(Array.isArray(b)&&b.length===0,'Vazamento entre contas');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "38 - Outra conta nao remove corretora alheia",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/corretoras/{{corretoraId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_b}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Corretora invalida para esta conta; dados preservados. Esta requisicao altera dados ou testa uma tentativa de alteracao."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400',()=>pm.response.to.have.status(400));",
+                  "if(pm.response.code===400){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.status === r.status && typeof b.message === 'string' && typeof b.path === 'string','Formato de erro inesperado');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 Compras e vendas",
+      "item": [
+        {
+          "name": "39 - Buscar ativos",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/ativos?busca=PETR&pagina=0&tamanho=20",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_user}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "itens, pagina, tamanho, total, atualizadoEm, desatualizado. Depende do provedor real no seu ambiente."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(Array.isArray(b.itens)&&b.pagina===0&&b.tamanho===20,'Contrato de catalogo');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "40 - Tamanho de pagina invalido",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/ativos?busca=PETR&pagina=0&tamanho=0",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_user}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Parametros invalidos."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400',()=>pm.response.to.have.status(400));",
+                  "if(pm.response.code===400){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.status === r.status && typeof b.message === 'string' && typeof b.path === 'string','Formato de erro inesperado');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "41 - Primeira compra",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/transacoes",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_user}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "10 cotas a 20,50 BRL; dataOperacao gerada no servidor. Depende do provedor real no seu ambiente. Esta requisicao altera dados ou testa uma tentativa de alteracao.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mercado\": \"BR\",\n  \"simbolo\": \"PETR4\",\n  \"corretoraId\": {{corretoraId}},\n  \"tipo\": \"COMPRA\",\n  \"quantidade\": 10,\n  \"valorUnitario\": 20.5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const template={\"mercado\":\"BR\",\"simbolo\":\"PETR4\",\"corretoraId\":\"{{corretoraId}}\",\"tipo\":\"COMPRA\",\"quantidade\":10,\"valorUnitario\":20.5}; const NUMERIC=new Set([\"userId\",\"userBId\",\"forjadoId\",\"alvoId\",\"adminId\",\"corretoraId\",\"grupoId\",\"produtoId\",\"corretoraUsaId\"]); const vars=new Proxy({}, {get:(_,k)=>pm.variables.get(k)}); pm.request.body.update(JSON.stringify((function resolveValue(x, v) {\n  if(Array.isArray(x)) return x.map(y=>resolveValue(y,v));\n  if(x && typeof x==='object') return Object.fromEntries(Object.entries(x).map(([k,y])=>[k,resolveValue(y,v)]));\n  if(typeof x!=='string') return x;\n  const match=x.match(/^\\{\\{(\\w+)\\}\\}$/);\n  if(match) return NUMERIC.has(match[1]) ? Number(v[match[1]]) : (v[match[1]] ?? x);\n  return x.replace(/\\{\\{(\\w+)\\}\\}/g,(_,k)=>String(v[k]??'{{'+k+'}}'));\n})(template,vars)));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201',()=>pm.response.to.have.status(201));",
+                  "if(pm.response.code===201){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.tipo==='COMPRA'&&b.quantidade===10&&b.valorUnitario===20.5&&b.moeda==='BRL'&&b.dataOperacao,'Compra divergente');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "42 - Segunda compra para media ponderada",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/transacoes",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_user}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Mais 5 cotas a 25,00 BRL. Esta requisicao altera dados ou testa uma tentativa de alteracao.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mercado\": \"BR\",\n  \"simbolo\": \"PETR4\",\n  \"corretoraId\": {{corretoraId}},\n  \"tipo\": \"COMPRA\",\n  \"quantidade\": 5,\n  \"valorUnitario\": 25\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const template={\"mercado\":\"BR\",\"simbolo\":\"PETR4\",\"corretoraId\":\"{{corretoraId}}\",\"tipo\":\"COMPRA\",\"quantidade\":5,\"valorUnitario\":25}; const NUMERIC=new Set([\"userId\",\"userBId\",\"forjadoId\",\"alvoId\",\"adminId\",\"corretoraId\",\"grupoId\",\"produtoId\",\"corretoraUsaId\"]); const vars=new Proxy({}, {get:(_,k)=>pm.variables.get(k)}); pm.request.body.update(JSON.stringify((function resolveValue(x, v) {\n  if(Array.isArray(x)) return x.map(y=>resolveValue(y,v));\n  if(x && typeof x==='object') return Object.fromEntries(Object.entries(x).map(([k,y])=>[k,resolveValue(y,v)]));\n  if(typeof x!=='string') return x;\n  const match=x.match(/^\\{\\{(\\w+)\\}\\}$/);\n  if(match) return NUMERIC.has(match[1]) ? Number(v[match[1]]) : (v[match[1]] ?? x);\n  return x.replace(/\\{\\{(\\w+)\\}\\}/g,(_,k)=>String(v[k]??'{{'+k+'}}'));\n})(template,vars)));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201',()=>pm.response.to.have.status(201));",
+                  "if(pm.response.code===201){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.tipo==='COMPRA'&&b.quantidade===5&&b.valorUnitario===25,'Segunda compra divergente');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "43 - Conferir media das compras",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/carteira",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_user}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "PETR4: quantidade 15, precoMedio 22, custoTotal 330, moeda BRL."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{const p=b.find(x=>x.simbolo==='PETR4'); need(p&&p.quantidade===15&&p.precoMedio===22&&p.custoTotal===330&&p.moeda==='BRL','Media ou custo incorreto');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "44 - Conferir posicao por corretora",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/carteira/corretoras",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_user}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Mesmo saldo e custo na corretora selecionada."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{const p=b.find(x=>x.simbolo==='PETR4'); need(p&&p.corretora.id===Number(v('corretoraId'))&&p.quantidade===15&&p.precoMedio===22,'Posicao por corretora divergente');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "45 - Quantidade negativa",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/transacoes",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_user}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Validacao da entrada recusa quantidade negativa. Esta requisicao altera dados ou testa uma tentativa de alteracao.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mercado\": \"BR\",\n  \"simbolo\": \"PETR4\",\n  \"corretoraId\": {{corretoraId}},\n  \"tipo\": \"COMPRA\",\n  \"quantidade\": -1,\n  \"valorUnitario\": 20.5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const template={\"mercado\":\"BR\",\"simbolo\":\"PETR4\",\"corretoraId\":\"{{corretoraId}}\",\"tipo\":\"COMPRA\",\"quantidade\":-1,\"valorUnitario\":20.5}; const NUMERIC=new Set([\"userId\",\"userBId\",\"forjadoId\",\"alvoId\",\"adminId\",\"corretoraId\",\"grupoId\",\"produtoId\",\"corretoraUsaId\"]); const vars=new Proxy({}, {get:(_,k)=>pm.variables.get(k)}); pm.request.body.update(JSON.stringify((function resolveValue(x, v) {\n  if(Array.isArray(x)) return x.map(y=>resolveValue(y,v));\n  if(x && typeof x==='object') return Object.fromEntries(Object.entries(x).map(([k,y])=>[k,resolveValue(y,v)]));\n  if(typeof x!=='string') return x;\n  const match=x.match(/^\\{\\{(\\w+)\\}\\}$/);\n  if(match) return NUMERIC.has(match[1]) ? Number(v[match[1]]) : (v[match[1]] ?? x);\n  return x.replace(/\\{\\{(\\w+)\\}\\}/g,(_,k)=>String(v[k]??'{{'+k+'}}'));\n})(template,vars)));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400',()=>pm.response.to.have.status(400));",
+                  "if(pm.response.code===400){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.status === r.status && typeof b.message === 'string' && typeof b.path === 'string','Formato de erro inesperado');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "46 - Compra com corretora de outra conta",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/transacoes",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_b}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Outra conta nao opera pela corretora alheia. Esta requisicao altera dados ou testa uma tentativa de alteracao.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mercado\": \"BR\",\n  \"simbolo\": \"PETR4\",\n  \"corretoraId\": {{corretoraId}},\n  \"tipo\": \"COMPRA\",\n  \"quantidade\": 1,\n  \"valorUnitario\": 20.5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const template={\"mercado\":\"BR\",\"simbolo\":\"PETR4\",\"corretoraId\":\"{{corretoraId}}\",\"tipo\":\"COMPRA\",\"quantidade\":1,\"valorUnitario\":20.5}; const NUMERIC=new Set([\"userId\",\"userBId\",\"forjadoId\",\"alvoId\",\"adminId\",\"corretoraId\",\"grupoId\",\"produtoId\",\"corretoraUsaId\"]); const vars=new Proxy({}, {get:(_,k)=>pm.variables.get(k)}); pm.request.body.update(JSON.stringify((function resolveValue(x, v) {\n  if(Array.isArray(x)) return x.map(y=>resolveValue(y,v));\n  if(x && typeof x==='object') return Object.fromEntries(Object.entries(x).map(([k,y])=>[k,resolveValue(y,v)]));\n  if(typeof x!=='string') return x;\n  const match=x.match(/^\\{\\{(\\w+)\\}\\}$/);\n  if(match) return NUMERIC.has(match[1]) ? Number(v[match[1]]) : (v[match[1]] ?? x);\n  return x.replace(/\\{\\{(\\w+)\\}\\}/g,(_,k)=>String(v[k]??'{{'+k+'}}'));\n})(template,vars)));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400',()=>pm.response.to.have.status(400));",
+                  "if(pm.response.code===400){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.status === r.status && typeof b.message === 'string' && typeof b.path === 'string','Formato de erro inesperado');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "47 - Venda parcial",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/transacoes",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_user}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Venda de 5 cotas; preco de venda nao altera preco medio restante. Esta requisicao altera dados ou testa uma tentativa de alteracao.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mercado\": \"BR\",\n  \"simbolo\": \"PETR4\",\n  \"corretoraId\": {{corretoraId}},\n  \"tipo\": \"VENDA\",\n  \"quantidade\": 5,\n  \"valorUnitario\": 30\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const template={\"mercado\":\"BR\",\"simbolo\":\"PETR4\",\"corretoraId\":\"{{corretoraId}}\",\"tipo\":\"VENDA\",\"quantidade\":5,\"valorUnitario\":30}; const NUMERIC=new Set([\"userId\",\"userBId\",\"forjadoId\",\"alvoId\",\"adminId\",\"corretoraId\",\"grupoId\",\"produtoId\",\"corretoraUsaId\"]); const vars=new Proxy({}, {get:(_,k)=>pm.variables.get(k)}); pm.request.body.update(JSON.stringify((function resolveValue(x, v) {\n  if(Array.isArray(x)) return x.map(y=>resolveValue(y,v));\n  if(x && typeof x==='object') return Object.fromEntries(Object.entries(x).map(([k,y])=>[k,resolveValue(y,v)]));\n  if(typeof x!=='string') return x;\n  const match=x.match(/^\\{\\{(\\w+)\\}\\}$/);\n  if(match) return NUMERIC.has(match[1]) ? Number(v[match[1]]) : (v[match[1]] ?? x);\n  return x.replace(/\\{\\{(\\w+)\\}\\}/g,(_,k)=>String(v[k]??'{{'+k+'}}'));\n})(template,vars)));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201',()=>pm.response.to.have.status(201));",
+                  "if(pm.response.code===201){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.tipo==='VENDA'&&b.quantidade===5,'Venda divergente');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "48 - Saldo apos venda parcial",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/carteira",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_user}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "PETR4: quantidade 10, precoMedio 22, custoTotal 220."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{const p=b.find(x=>x.simbolo==='PETR4'); need(p&&p.quantidade===10&&p.precoMedio===22&&p.custoTotal===220,'Saldo ou custo restante divergente');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "49 - Venda acima do saldo",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/transacoes",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_user}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Regra de negocio recusa vender 11 com saldo 10. Esta requisicao altera dados ou testa uma tentativa de alteracao.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mercado\": \"BR\",\n  \"simbolo\": \"PETR4\",\n  \"corretoraId\": {{corretoraId}},\n  \"tipo\": \"VENDA\",\n  \"quantidade\": 11,\n  \"valorUnitario\": 30\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const template={\"mercado\":\"BR\",\"simbolo\":\"PETR4\",\"corretoraId\":\"{{corretoraId}}\",\"tipo\":\"VENDA\",\"quantidade\":11,\"valorUnitario\":30}; const NUMERIC=new Set([\"userId\",\"userBId\",\"forjadoId\",\"alvoId\",\"adminId\",\"corretoraId\",\"grupoId\",\"produtoId\",\"corretoraUsaId\"]); const vars=new Proxy({}, {get:(_,k)=>pm.variables.get(k)}); pm.request.body.update(JSON.stringify((function resolveValue(x, v) {\n  if(Array.isArray(x)) return x.map(y=>resolveValue(y,v));\n  if(x && typeof x==='object') return Object.fromEntries(Object.entries(x).map(([k,y])=>[k,resolveValue(y,v)]));\n  if(typeof x!=='string') return x;\n  const match=x.match(/^\\{\\{(\\w+)\\}\\}$/);\n  if(match) return NUMERIC.has(match[1]) ? Number(v[match[1]]) : (v[match[1]] ?? x);\n  return x.replace(/\\{\\{(\\w+)\\}\\}/g,(_,k)=>String(v[k]??'{{'+k+'}}'));\n})(template,vars)));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 422',()=>pm.response.to.have.status(422));",
+                  "if(pm.response.code===422){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.status === r.status && typeof b.message === 'string' && typeof b.path === 'string','Formato de erro inesperado');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "50 - Historico de transacoes",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/transacoes",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_user}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Duas compras e uma venda; rejeicoes nao gravam operacao."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(Array.isArray(b)&&b.length===3,'Operacao indevida no historico');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "51 - Outra conta nao enxerga transacoes",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/transacoes",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_b}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Lista vazia na conta B."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(Array.isArray(b)&&b.length===0,'Vazamento de operacoes');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "06 Cotacoes",
+      "item": [
+        {
+          "name": "52 - Consultar cotacao",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/cotacoes/PETR4",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_user}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "simbolo, nome, bolsa, preco positivo, fonte e moeda. Depende do provedor real no seu ambiente. Esta requisicao altera dados ou testa uma tentativa de alteracao."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.simbolo==='PETR4'&&b.preco>0&&b.fonte&&b.moeda==='BRL','Cotacao invalida');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "53 - Historico de cotacoes",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/cotacoes/historico",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_user}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Consulta bem-sucedida aparece no historico desta conta."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(Array.isArray(b)&&b.some(x=>x.simbolo==='PETR4'&&x.valor>0),'Consulta ausente');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "54 - Avaliacao da carteira",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/carteira/avaliacao",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_user}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Posicao com cotacaoAtual, custoTotal, valorAtual e lucroPrejuizo. Depende do provedor real no seu ambiente."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{const p=b.find(x=>x.simbolo==='PETR4'); need(p&&p.quantidade===10&&p.custoTotal===220&&p.cotacaoAtual>0,'Avaliacao divergente');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "07 Produtos e grupos",
+      "item": [
+        {
+          "name": "55 - ADMIN cria grupo",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/grupoproduto",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Grupo criado e Location preenchido. Esta requisicao altera dados ou testa uma tentativa de alteracao.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"descricao\": \"Grupo Postman {{runId}}\",\n  \"status\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const template={\"descricao\":\"Grupo Postman {{runId}}\",\"status\":1}; const NUMERIC=new Set([\"userId\",\"userBId\",\"forjadoId\",\"alvoId\",\"adminId\",\"corretoraId\",\"grupoId\",\"produtoId\",\"corretoraUsaId\"]); const vars=new Proxy({}, {get:(_,k)=>pm.variables.get(k)}); pm.request.body.update(JSON.stringify((function resolveValue(x, v) {\n  if(Array.isArray(x)) return x.map(y=>resolveValue(y,v));\n  if(x && typeof x==='object') return Object.fromEntries(Object.entries(x).map(([k,y])=>[k,resolveValue(y,v)]));\n  if(typeof x!=='string') return x;\n  const match=x.match(/^\\{\\{(\\w+)\\}\\}$/);\n  if(match) return NUMERIC.has(match[1]) ? Number(v[match[1]]) : (v[match[1]] ?? x);\n  return x.replace(/\\{\\{(\\w+)\\}\\}/g,(_,k)=>String(v[k]??'{{'+k+'}}'));\n})(template,vars)));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201',()=>pm.response.to.have.status(201));",
+                  "if(pm.response.code===201){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.id && !!r.headers.get('location'),'Criacao de grupo incompleta');});",
+                  "pm.collectionVariables.set(\"grupoId\", b[\"id\"]);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "56 - ADMIN cria produto",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/produto",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Produto com estoque 4 x 12,50 = 50,00. Esta requisicao altera dados ou testa uma tentativa de alteracao.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"descricao\": \"Produto Postman\",\n  \"codigoBarra\": \"{{codigo_barras}}\",\n  \"grupoProdutoId\": {{grupoId}},\n  \"status\": 1,\n  \"valorUnitario\": 12.5,\n  \"saldoEstoque\": 4\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const template={\"descricao\":\"Produto Postman\",\"codigoBarra\":\"{{codigo_barras}}\",\"grupoProdutoId\":\"{{grupoId}}\",\"status\":1,\"valorUnitario\":12.5,\"saldoEstoque\":4}; const NUMERIC=new Set([\"userId\",\"userBId\",\"forjadoId\",\"alvoId\",\"adminId\",\"corretoraId\",\"grupoId\",\"produtoId\",\"corretoraUsaId\"]); const vars=new Proxy({}, {get:(_,k)=>pm.variables.get(k)}); pm.request.body.update(JSON.stringify((function resolveValue(x, v) {\n  if(Array.isArray(x)) return x.map(y=>resolveValue(y,v));\n  if(x && typeof x==='object') return Object.fromEntries(Object.entries(x).map(([k,y])=>[k,resolveValue(y,v)]));\n  if(typeof x!=='string') return x;\n  const match=x.match(/^\\{\\{(\\w+)\\}\\}$/);\n  if(match) return NUMERIC.has(match[1]) ? Number(v[match[1]]) : (v[match[1]] ?? x);\n  return x.replace(/\\{\\{(\\w+)\\}\\}/g,(_,k)=>String(v[k]??'{{'+k+'}}'));\n})(template,vars)));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201',()=>pm.response.to.have.status(201));",
+                  "if(pm.response.code===201){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.idProduto && b.valorEstoque===50 && !!r.headers.get('location'),'Calculo de estoque ou Location divergente');});",
+                  "pm.collectionVariables.set(\"produtoId\", b[\"idProduto\"]);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "57 - Consulta produto por codigo de barras",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/produto/codigobarra/{{codigo_barras}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_user}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Produto de teste pelo codigo informado."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.idProduto===Number(v('produtoId')),'Produto diferente');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "58 - ADMIN atualiza produto",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/produto/{{produtoId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Mesmo idProduto, estoque 4 x 15 = 60,00. Esta requisicao altera dados ou testa uma tentativa de alteracao.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"descricao\": \"Produto Postman\",\n  \"codigoBarra\": \"{{codigo_barras}}\",\n  \"grupoProdutoId\": {{grupoId}},\n  \"status\": 1,\n  \"valorUnitario\": 15,\n  \"saldoEstoque\": 4,\n  \"idProduto\": {{produtoId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const template={\"descricao\":\"Produto Postman\",\"codigoBarra\":\"{{codigo_barras}}\",\"grupoProdutoId\":\"{{grupoId}}\",\"status\":1,\"valorUnitario\":15,\"saldoEstoque\":4,\"idProduto\":\"{{produtoId}}\"}; const NUMERIC=new Set([\"userId\",\"userBId\",\"forjadoId\",\"alvoId\",\"adminId\",\"corretoraId\",\"grupoId\",\"produtoId\",\"corretoraUsaId\"]); const vars=new Proxy({}, {get:(_,k)=>pm.variables.get(k)}); pm.request.body.update(JSON.stringify((function resolveValue(x, v) {\n  if(Array.isArray(x)) return x.map(y=>resolveValue(y,v));\n  if(x && typeof x==='object') return Object.fromEntries(Object.entries(x).map(([k,y])=>[k,resolveValue(y,v)]));\n  if(typeof x!=='string') return x;\n  const match=x.match(/^\\{\\{(\\w+)\\}\\}$/);\n  if(match) return NUMERIC.has(match[1]) ? Number(v[match[1]]) : (v[match[1]] ?? x);\n  return x.replace(/\\{\\{(\\w+)\\}\\}/g,(_,k)=>String(v[k]??'{{'+k+'}}'));\n})(template,vars)));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.idProduto===Number(v('produtoId'))&&b.valorEstoque===60,'Atualizacao divergente');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "59 - Preco negativo no produto",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/produto",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Entrada invalida, sem produto persistido. Esta requisicao altera dados ou testa uma tentativa de alteracao.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"descricao\": \"Produto Postman\",\n  \"codigoBarra\": \"negativo-{{runId}}\",\n  \"grupoProdutoId\": {{grupoId}},\n  \"status\": 1,\n  \"valorUnitario\": -1,\n  \"saldoEstoque\": 4\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const template={\"descricao\":\"Produto Postman\",\"codigoBarra\":\"negativo-{{runId}}\",\"grupoProdutoId\":\"{{grupoId}}\",\"status\":1,\"valorUnitario\":-1,\"saldoEstoque\":4}; const NUMERIC=new Set([\"userId\",\"userBId\",\"forjadoId\",\"alvoId\",\"adminId\",\"corretoraId\",\"grupoId\",\"produtoId\",\"corretoraUsaId\"]); const vars=new Proxy({}, {get:(_,k)=>pm.variables.get(k)}); pm.request.body.update(JSON.stringify((function resolveValue(x, v) {\n  if(Array.isArray(x)) return x.map(y=>resolveValue(y,v));\n  if(x && typeof x==='object') return Object.fromEntries(Object.entries(x).map(([k,y])=>[k,resolveValue(y,v)]));\n  if(typeof x!=='string') return x;\n  const match=x.match(/^\\{\\{(\\w+)\\}\\}$/);\n  if(match) return NUMERIC.has(match[1]) ? Number(v[match[1]]) : (v[match[1]] ?? x);\n  return x.replace(/\\{\\{(\\w+)\\}\\}/g,(_,k)=>String(v[k]??'{{'+k+'}}'));\n})(template,vars)));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400',()=>pm.response.to.have.status(400));",
+                  "if(pm.response.code===400){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.status === r.status && typeof b.message === 'string' && typeof b.path === 'string','Formato de erro inesperado');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "60 - Descricao vazia no grupo",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/grupoproduto",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Entrada invalida, sem grupo persistido. Esta requisicao altera dados ou testa uma tentativa de alteracao.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"descricao\": \"\",\n  \"status\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const template={\"descricao\":\"\",\"status\":1}; const NUMERIC=new Set([\"userId\",\"userBId\",\"forjadoId\",\"alvoId\",\"adminId\",\"corretoraId\",\"grupoId\",\"produtoId\",\"corretoraUsaId\"]); const vars=new Proxy({}, {get:(_,k)=>pm.variables.get(k)}); pm.request.body.update(JSON.stringify((function resolveValue(x, v) {\n  if(Array.isArray(x)) return x.map(y=>resolveValue(y,v));\n  if(x && typeof x==='object') return Object.fromEntries(Object.entries(x).map(([k,y])=>[k,resolveValue(y,v)]));\n  if(typeof x!=='string') return x;\n  const match=x.match(/^\\{\\{(\\w+)\\}\\}$/);\n  if(match) return NUMERIC.has(match[1]) ? Number(v[match[1]]) : (v[match[1]] ?? x);\n  return x.replace(/\\{\\{(\\w+)\\}\\}/g,(_,k)=>String(v[k]??'{{'+k+'}}'));\n})(template,vars)));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400',()=>pm.response.to.have.status(400));",
+                  "if(pm.response.code===400){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.status === r.status && typeof b.message === 'string' && typeof b.path === 'string','Formato de erro inesperado');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "61 - Grupo com produto nao pode ser excluido",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/grupoproduto/{{grupoId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Restricao de integridade preserva grupo e produto. Esta requisicao altera dados ou testa uma tentativa de alteracao."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400',()=>pm.response.to.have.status(400));",
+                  "if(pm.response.code===400){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.status === r.status && typeof b.message === 'string' && typeof b.path === 'string','Formato de erro inesperado');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "62 - USER nao exclui produto",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/produto/{{produtoId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_user}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Somente ADMIN pode excluir. Esta requisicao altera dados ou testa uma tentativa de alteracao."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403',()=>pm.response.to.have.status(403));",
+                  "if(pm.response.code===403){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.status === r.status && typeof b.message === 'string' && typeof b.path === 'string','Formato de erro inesperado');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "08 Limpeza dos registros criados",
+      "item": [
+        {
+          "name": "63 - Excluir produto de teste",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/produto/{{produtoId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Sem corpo; remove somente o ID criado neste roteiro. Esta requisicao altera dados ou testa uma tentativa de alteracao."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 204',()=>pm.response.to.have.status(204));",
+                  "if(pm.response.code===204){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(r.text==='','Esperado 204 vazio');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "64 - Produto excluido retorna 404",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/produto/{{produtoId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Produto nao encontrado."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404',()=>pm.response.to.have.status(404));",
+                  "if(pm.response.code===404){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.status === r.status && typeof b.message === 'string' && typeof b.path === 'string','Formato de erro inesperado');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "65 - Excluir grupo de teste",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/grupoproduto/{{grupoId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Sem corpo, apos remover o produto. Esta requisicao altera dados ou testa uma tentativa de alteracao."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 204',()=>pm.response.to.have.status(204));",
+                  "if(pm.response.code===204){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(r.text==='','Esperado 204 vazio');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "66 - Excluir corretora da conta de teste",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/corretoras/{{corretoraId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_user}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Exclui corretora e as transacoes vinculadas desta conta. Esta requisicao altera dados ou testa uma tentativa de alteracao."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 204',()=>pm.response.to.have.status(204));",
+                  "if(pm.response.code===204){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(r.text==='','Esperado 204 vazio');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "67 - Carteira recalculada apos exclusao",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/carteira",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_user}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Carteira vazia apos excluir a unica corretora de teste."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(Array.isArray(b)&&b.length===0,'Carteira nao recalculada');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "68 - Historico financeiro apos exclusao",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/transacoes",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_user}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Transacoes da corretora excluida foram removidas."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(Array.isArray(b)&&b.length===0,'Transacoes nao removidas');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "09 Mercado USA opcional",
+      "item": [
+        {
+          "name": "69 - Cadastrar corretora para teste USA",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/corretoras",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_user}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Nova corretora permite operar em qualquer mercado. Depende do provedor real no seu ambiente. Esta requisicao altera dados ou testa uma tentativa de alteracao.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cnpj\": \"{{cnpj}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(String(pm.variables.get(\"executarUSA\"))!=='true'){pm.execution.skipRequest();}",
+                  "const template={\"cnpj\":\"{{cnpj}}\"}; const NUMERIC=new Set([\"userId\",\"userBId\",\"forjadoId\",\"alvoId\",\"adminId\",\"corretoraId\",\"grupoId\",\"produtoId\",\"corretoraUsaId\"]); const vars=new Proxy({}, {get:(_,k)=>pm.variables.get(k)}); pm.request.body.update(JSON.stringify((function resolveValue(x, v) {\n  if(Array.isArray(x)) return x.map(y=>resolveValue(y,v));\n  if(x && typeof x==='object') return Object.fromEntries(Object.entries(x).map(([k,y])=>[k,resolveValue(y,v)]));\n  if(typeof x!=='string') return x;\n  const match=x.match(/^\\{\\{(\\w+)\\}\\}$/);\n  if(match) return NUMERIC.has(match[1]) ? Number(v[match[1]]) : (v[match[1]] ?? x);\n  return x.replace(/\\{\\{(\\w+)\\}\\}/g,(_,k)=>String(v[k]??'{{'+k+'}}'));\n})(template,vars)));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201',()=>pm.response.to.have.status(201));",
+                  "if(pm.response.code===201){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.id && b.cnpj===v('cnpj'),'Corretora ausente');});",
+                  "pm.collectionVariables.set(\"corretoraUsaId\", b[\"id\"]);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "70 - Comprar ativo USA com dolar automatico",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/transacoes",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_user}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "2 cotas AAPL, valorUnitario 190, moeda USD. Depende do provedor real no seu ambiente. Esta requisicao altera dados ou testa uma tentativa de alteracao.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mercado\": \"USA\",\n  \"simbolo\": \"AAPL\",\n  \"corretoraId\": {{corretoraUsaId}},\n  \"tipo\": \"COMPRA\",\n  \"quantidade\": 2,\n  \"valorUnitario\": 190\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(String(pm.variables.get(\"executarUSA\"))!=='true'){pm.execution.skipRequest();}",
+                  "const template={\"mercado\":\"USA\",\"simbolo\":\"AAPL\",\"corretoraId\":\"{{corretoraUsaId}}\",\"tipo\":\"COMPRA\",\"quantidade\":2,\"valorUnitario\":190}; const NUMERIC=new Set([\"userId\",\"userBId\",\"forjadoId\",\"alvoId\",\"adminId\",\"corretoraId\",\"grupoId\",\"produtoId\",\"corretoraUsaId\"]); const vars=new Proxy({}, {get:(_,k)=>pm.variables.get(k)}); pm.request.body.update(JSON.stringify((function resolveValue(x, v) {\n  if(Array.isArray(x)) return x.map(y=>resolveValue(y,v));\n  if(x && typeof x==='object') return Object.fromEntries(Object.entries(x).map(([k,y])=>[k,resolveValue(y,v)]));\n  if(typeof x!=='string') return x;\n  const match=x.match(/^\\{\\{(\\w+)\\}\\}$/);\n  if(match) return NUMERIC.has(match[1]) ? Number(v[match[1]]) : (v[match[1]] ?? x);\n  return x.replace(/\\{\\{(\\w+)\\}\\}/g,(_,k)=>String(v[k]??'{{'+k+'}}'));\n})(template,vars)));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201',()=>pm.response.to.have.status(201));",
+                  "if(pm.response.code===201){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.moeda==='USD'&&b.simbolo==='AAPL'&&b.quantidade===2,'Moeda ou ativo divergente');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "71 - Remover corretora do teste USA",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/corretoras/{{corretoraUsaId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_user}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Limpa os registros do teste USA. Esta requisicao altera dados ou testa uma tentativa de alteracao."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(String(pm.variables.get(\"executarUSA\"))!=='true'){pm.execution.skipRequest();}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 204',()=>pm.response.to.have.status(204));",
+                  "if(pm.response.code===204){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(r.text==='','Esperado 204 vazio');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "10 Diagnosticos opcionais",
+      "item": [
+        {
+          "name": "72 - Provedor indisponivel",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/cotacoes/ERRO-PROVEDOR",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_user}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Cenario controlado: fonte indisponivel; sem cotacao ficticia."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(String(pm.variables.get(\"executarDiagnosticos\"))!=='true'){pm.execution.skipRequest();}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 503',()=>pm.response.to.have.status(503));",
+                  "if(pm.response.code===503){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.status === r.status && typeof b.message === 'string' && typeof b.path === 'string','Formato de erro inesperado');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "73 - JWT assinado mas expirado",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/me",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_expirado}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Preencher token_expirado com um JWT realmente vencido do ambiente."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!pm.variables.get(\"token_expirado\")){pm.execution.skipRequest();}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401',()=>pm.response.to.have.status(401));",
+                  "if(pm.response.code===401){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.status === r.status && typeof b.message === 'string' && typeof b.path === 'string','Formato de erro inesperado');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "11 Ultimo administrador opcional",
+      "item": [
+        {
+          "name": "74 - Conferir administradores ativos",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/usuarios",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Atualiza contagem antes dos testes de protecao."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(String(pm.variables.get(\"executarUltimoAdmin\"))!=='true'){pm.execution.skipRequest();}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(Array.isArray(b),'Lista esperada');});",
+                  "pm.collectionVariables.set('admins_ativos',b.filter(x=>x.papel==='ADMIN'&&x.ativo).length);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "75 - Nao rebaixar ultimo administrador",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/usuarios/{{adminId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "code ULTIMO_ADMINISTRADOR; papel e estado preservados. Esta requisicao altera dados ou testa uma tentativa de alteracao.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"{{adminNome}}\",\n  \"email\": \"{{adminEmailAtual}}\",\n  \"papel\": \"USER\",\n  \"ativo\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(String(pm.variables.get(\"executarUltimoAdmin\"))!=='true'){pm.execution.skipRequest();}",
+                  "if(Number(pm.variables.get('admins_ativos'))!==1){pm.execution.skipRequest();}",
+                  "const template={\"nome\":\"{{adminNome}}\",\"email\":\"{{adminEmailAtual}}\",\"papel\":\"USER\",\"ativo\":true}; const NUMERIC=new Set([\"userId\",\"userBId\",\"forjadoId\",\"alvoId\",\"adminId\",\"corretoraId\",\"grupoId\",\"produtoId\",\"corretoraUsaId\"]); const vars=new Proxy({}, {get:(_,k)=>pm.variables.get(k)}); pm.request.body.update(JSON.stringify((function resolveValue(x, v) {\n  if(Array.isArray(x)) return x.map(y=>resolveValue(y,v));\n  if(x && typeof x==='object') return Object.fromEntries(Object.entries(x).map(([k,y])=>[k,resolveValue(y,v)]));\n  if(typeof x!=='string') return x;\n  const match=x.match(/^\\{\\{(\\w+)\\}\\}$/);\n  if(match) return NUMERIC.has(match[1]) ? Number(v[match[1]]) : (v[match[1]] ?? x);\n  return x.replace(/\\{\\{(\\w+)\\}\\}/g,(_,k)=>String(v[k]??'{{'+k+'}}'));\n})(template,vars)));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409',()=>pm.response.to.have.status(409));",
+                  "if(pm.response.code===409){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.status === r.status && typeof b.message === 'string' && typeof b.path === 'string','Formato de erro inesperado');need(b.code==='ULTIMO_ADMINISTRADOR','Codigo de negocio ausente');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "76 - Nao desativar ultimo administrador",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/usuarios/{{adminId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "code ULTIMO_ADMINISTRADOR; conta permanece ativa. Esta requisicao altera dados ou testa uma tentativa de alteracao.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"{{adminNome}}\",\n  \"email\": \"{{adminEmailAtual}}\",\n  \"papel\": \"ADMIN\",\n  \"ativo\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(String(pm.variables.get(\"executarUltimoAdmin\"))!=='true'){pm.execution.skipRequest();}",
+                  "if(Number(pm.variables.get('admins_ativos'))!==1){pm.execution.skipRequest();}",
+                  "const template={\"nome\":\"{{adminNome}}\",\"email\":\"{{adminEmailAtual}}\",\"papel\":\"ADMIN\",\"ativo\":false}; const NUMERIC=new Set([\"userId\",\"userBId\",\"forjadoId\",\"alvoId\",\"adminId\",\"corretoraId\",\"grupoId\",\"produtoId\",\"corretoraUsaId\"]); const vars=new Proxy({}, {get:(_,k)=>pm.variables.get(k)}); pm.request.body.update(JSON.stringify((function resolveValue(x, v) {\n  if(Array.isArray(x)) return x.map(y=>resolveValue(y,v));\n  if(x && typeof x==='object') return Object.fromEntries(Object.entries(x).map(([k,y])=>[k,resolveValue(y,v)]));\n  if(typeof x!=='string') return x;\n  const match=x.match(/^\\{\\{(\\w+)\\}\\}$/);\n  if(match) return NUMERIC.has(match[1]) ? Number(v[match[1]]) : (v[match[1]] ?? x);\n  return x.replace(/\\{\\{(\\w+)\\}\\}/g,(_,k)=>String(v[k]??'{{'+k+'}}'));\n})(template,vars)));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409',()=>pm.response.to.have.status(409));",
+                  "if(pm.response.code===409){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.status === r.status && typeof b.message === 'string' && typeof b.path === 'string','Formato de erro inesperado');need(b.code==='ULTIMO_ADMINISTRADOR','Codigo de negocio ausente');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "12 Desativacao das contas de teste",
+      "item": [
+        {
+          "name": "77 - Desativar usuario forjado de teste",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/usuarios/{{forjadoId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Desativado; API nao possui exclusao de usuarios. Esta requisicao altera dados ou testa uma tentativa de alteracao.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Postman Forjado\",\n  \"email\": \"{{email_forjado}}\",\n  \"papel\": \"USER\",\n  \"ativo\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const template={\"nome\":\"Postman Forjado\",\"email\":\"{{email_forjado}}\",\"papel\":\"USER\",\"ativo\":false}; const NUMERIC=new Set([\"userId\",\"userBId\",\"forjadoId\",\"alvoId\",\"adminId\",\"corretoraId\",\"grupoId\",\"produtoId\",\"corretoraUsaId\"]); const vars=new Proxy({}, {get:(_,k)=>pm.variables.get(k)}); pm.request.body.update(JSON.stringify((function resolveValue(x, v) {\n  if(Array.isArray(x)) return x.map(y=>resolveValue(y,v));\n  if(x && typeof x==='object') return Object.fromEntries(Object.entries(x).map(([k,y])=>[k,resolveValue(y,v)]));\n  if(typeof x!=='string') return x;\n  const match=x.match(/^\\{\\{(\\w+)\\}\\}$/);\n  if(match) return NUMERIC.has(match[1]) ? Number(v[match[1]]) : (v[match[1]] ?? x);\n  return x.replace(/\\{\\{(\\w+)\\}\\}/g,(_,k)=>String(v[k]??'{{'+k+'}}'));\n})(template,vars)));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.ativo===false,'Conta nao desativada');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "78 - Desativar segundo usuario de teste",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/usuarios/{{userBId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Segundo usuario desativado. Esta requisicao altera dados ou testa uma tentativa de alteracao.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Postman Outra Conta\",\n  \"email\": \"{{email_user_b}}\",\n  \"papel\": \"USER\",\n  \"ativo\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const template={\"nome\":\"Postman Outra Conta\",\"email\":\"{{email_user_b}}\",\"papel\":\"USER\",\"ativo\":false}; const NUMERIC=new Set([\"userId\",\"userBId\",\"forjadoId\",\"alvoId\",\"adminId\",\"corretoraId\",\"grupoId\",\"produtoId\",\"corretoraUsaId\"]); const vars=new Proxy({}, {get:(_,k)=>pm.variables.get(k)}); pm.request.body.update(JSON.stringify((function resolveValue(x, v) {\n  if(Array.isArray(x)) return x.map(y=>resolveValue(y,v));\n  if(x && typeof x==='object') return Object.fromEntries(Object.entries(x).map(([k,y])=>[k,resolveValue(y,v)]));\n  if(typeof x!=='string') return x;\n  const match=x.match(/^\\{\\{(\\w+)\\}\\}$/);\n  if(match) return NUMERIC.has(match[1]) ? Number(v[match[1]]) : (v[match[1]] ?? x);\n  return x.replace(/\\{\\{(\\w+)\\}\\}/g,(_,k)=>String(v[k]??'{{'+k+'}}'));\n})(template,vars)));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.ativo===false,'Conta nao desativada');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "79 - Desativar primeiro usuario de teste",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/usuarios/{{userId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_admin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Primeiro usuario desativado apos a limpeza das operacoes. Esta requisicao altera dados ou testa uma tentativa de alteracao.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Postman Usuario\",\n  \"email\": \"{{email_user}}\",\n  \"papel\": \"USER\",\n  \"ativo\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const template={\"nome\":\"Postman Usuario\",\"email\":\"{{email_user}}\",\"papel\":\"USER\",\"ativo\":false}; const NUMERIC=new Set([\"userId\",\"userBId\",\"forjadoId\",\"alvoId\",\"adminId\",\"corretoraId\",\"grupoId\",\"produtoId\",\"corretoraUsaId\"]); const vars=new Proxy({}, {get:(_,k)=>pm.variables.get(k)}); pm.request.body.update(JSON.stringify((function resolveValue(x, v) {\n  if(Array.isArray(x)) return x.map(y=>resolveValue(y,v));\n  if(x && typeof x==='object') return Object.fromEntries(Object.entries(x).map(([k,y])=>[k,resolveValue(y,v)]));\n  if(typeof x!=='string') return x;\n  const match=x.match(/^\\{\\{(\\w+)\\}\\}$/);\n  if(match) return NUMERIC.has(match[1]) ? Number(v[match[1]]) : (v[match[1]] ?? x);\n  return x.replace(/\\{\\{(\\w+)\\}\\}/g,(_,k)=>String(v[k]??'{{'+k+'}}'));\n})(template,vars)));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){ const b=pm.response.code===204?null:pm.response.json(); const v=k=>pm.variables.get(k); const r={status:pm.response.code,text:pm.response.text(),headers:{get:k=>pm.response.headers.get(k)}}; function need(ok,msg){if(!ok)throw new Error(msg);} pm.test('Conteudo esperado',()=>{need(b.ativo===false,'Conta nao desativada');});",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -10,12 +10,13 @@ COPY pom.xml .
 RUN mvn -q -DskipTests dependency:go-offline
 
 COPY src ./src
-RUN mvn -q verify
+RUN mvn --batch-mode clean verify
 
 # Exportação opcional das evidências/JAR, útil quando o OneDrive bloqueia o build local.
 # Não participa da imagem de execução, que continua sendo a última etapa.
 FROM scratch AS verification-artifacts
 COPY --from=build /workspace/target/surefire-reports/ /surefire-reports/
+COPY --from=build /workspace/target/site/jacoco/ /jacoco/
 COPY --from=build /workspace/target/*.jar /
 
 # Etapa 2: imagem final, contendo somente Java e a aplicacao compilada.

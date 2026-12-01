@@ -1,0 +1,91 @@
+<section class="workspace users-workspace">
+  <header class="workspace-heading">
+    <div><span class="eyebrow">ADMINISTRAÇÃO</span><h1>Usuários</h1><p class="muted">Pessoas, perfis e acessos sob controle.</p></div>
+    @if (!acessoNegado()) {
+      <button class="button button-primary" type="button" (click)="novo()" [disabled]="enviando() || carregando() || incerto() || !carregada()"><fc-icon name="plus" />Novo usuário</button>
+    }
+  </header>
+
+  @if (sucesso()) { <p class="notice success" role="status">{{ sucesso() }}</p> }
+  @if (erro()) { <p class="notice error" role="alert">{{ erro() }}</p> }
+  @if (erroLista()) { <p class="notice error" role="alert">{{ erroLista() }}</p> }
+  @if (incerto()) { <p class="notice">Confira a lista antes de reenviar. Se você redefiniu uma senha, confirme o acesso com a nova senha antes de repetir.</p> }
+  @if (acessoNegado()) { <a class="button button-quiet" routerLink="/carteira">Voltar para minha carteira</a> }
+  @else {
+    <div class="users-summary">
+      <article><span class="users-stat-icon"><fc-icon name="users" /></span><div><span>Contas cadastradas</span><strong>{{ usuarios().length }}</strong></div></article>
+      <article><span class="users-stat-icon users-stat-active"><fc-icon name="check" /></span><div><span>Contas ativas</span><strong>{{ totalAtivos() }}</strong></div></article>
+      <article><span class="users-stat-icon users-stat-admin"><fc-icon name="shield" /></span><div><span>Administradores ativos</span><strong>{{ totalAdmins() }}</strong></div></article>
+    </div>
+
+    <div class="users-layout" [class.users-editing]="modo()">
+      <section class="portfolio-panel users-list" aria-labelledby="usuarios-titulo">
+        <header class="panel-heading"><div><h2 id="usuarios-titulo">Contas do sistema</h2><p class="muted">Nome, contato e nível de acesso.</p></div><button class="button button-quiet" type="button" (click)="carregar()" [disabled]="carregando() || enviando()">{{ carregando() ? 'Atualizando…' : 'Atualizar lista' }}</button></header>
+        <div class="users-filters">
+          <div><label for="usuarios-busca">Buscar usuário</label><input id="usuarios-busca" type="search" placeholder="Nome, e-mail ou ID" [value]="busca()" (input)="busca.set($any($event.target).value)"></div>
+          <div><label for="usuarios-papel">Perfil</label><select id="usuarios-papel" [value]="filtroPapel()" (change)="filtroPapel.set($any($event.target).value)"><option value="">Todos os perfis</option><option value="USER">Usuário</option><option value="ADMIN">Administrador</option></select></div>
+          <div><label for="usuarios-situacao">Situação</label><select id="usuarios-situacao" [value]="filtroSituacao()" (change)="filtroSituacao.set($any($event.target).value)"><option value="">Todas</option><option value="ativo">Ativa</option><option value="inativo">Inativa</option></select></div>
+        </div>
+        @if (carregando()) { <div class="empty-state" role="status"><span class="loading-dot" aria-hidden="true"></span><p>Carregando usuários…</p></div> }
+        @else if (carregada() && !filtrados().length) { <div class="empty-state"><h3>Nenhum usuário encontrado</h3><p>Revise a busca ou os filtros selecionados.</p></div> }
+        @else if (filtrados().length) {
+          <div class="table-scroll"><table class="users-table"><thead><tr><th scope="col">Usuário</th><th scope="col">Perfil</th><th scope="col">Situação</th><th scope="col">Ações</th></tr></thead><tbody>
+            @for (usuario of filtrados(); track usuario.id) {
+              <tr [class.user-selected]="selecionado()?.id === usuario.id">
+                <th scope="row"><div class="user-cell"><span class="user-table-avatar" [class.user-avatar-admin]="usuario.papel === 'ADMIN'" aria-hidden="true">{{ iniciais(usuario.nome) }}</span><div><span class="user-list-name">{{ usuario.nome }}</span><span class="cell-detail">{{ usuario.email }}</span><span class="user-id">#{{ usuario.id }}</span></div></div></th>
+                <td><span class="user-profile" [class.user-profile-admin]="usuario.papel === 'ADMIN'" [attr.aria-label]="usuario.papel === 'ADMIN' ? 'Administrador' : 'Usuário'">{{ usuario.papel }}</span></td>
+                <td><span class="user-status" [class.user-inactive]="!usuario.ativo"><span aria-hidden="true"></span>{{ usuario.ativo ? 'Ativa' : 'Inativa' }}</span></td>
+                <td><div class="user-actions"><button class="button button-quiet" type="button" (click)="editar(usuario)" [attr.aria-label]="'Editar ' + usuario.nome" [disabled]="enviando() || incerto()"><fc-icon name="edit" /><span class="user-edit-label">Editar</span></button><button class="user-password-action" type="button" (click)="redefinirSenha(usuario)" [attr.aria-label]="'Redefinir senha de ' + usuario.nome" [disabled]="enviando() || incerto()">Redefinir senha</button></div></td>
+              </tr>
+            }
+          </tbody></table></div>
+        }
+        <footer class="panel-footer"><span>{{ filtrados().length }} de {{ usuarios().length }} contas</span><span>Acesso administrativo</span></footer>
+      </section>
+
+      @if (modo(); as modoAtual) {
+        <section class="portfolio-panel user-editor" aria-labelledby="usuario-editor-titulo">
+          <header class="panel-heading"><div><span class="eyebrow">{{ modoAtual === 'novo' ? 'NOVA CONTA' : '#' + selecionado()?.id }}</span><h2 id="usuario-editor-titulo">{{ modoAtual === 'novo' ? 'Cadastrar usuário' : modoAtual === 'editar' ? 'Editar usuário' : 'Redefinir senha' }}</h2></div><button class="user-close" type="button" aria-label="Fechar formulário" (click)="cancelar()" [disabled]="enviando()"><fc-icon name="close" /></button></header>
+          <div class="panel-body">
+            @if (selecionado(); as usuario) { <div class="user-editor-identity"><span class="user-table-avatar" [class.user-avatar-admin]="usuario.papel === 'ADMIN'" aria-hidden="true">{{ iniciais(usuario.nome) }}</span><strong>{{ usuario.nome }}</strong><span class="user-profile" [class.user-profile-admin]="usuario.papel === 'ADMIN'">{{ usuario.papel }}</span></div> }
+            @if (modoAtual === 'novo') {
+              <form [formGroup]="novoForm" (ngSubmit)="salvarNovo()" novalidate>
+                <div class="field"><label for="usuario-nome">Nome completo</label><input id="usuario-nome" formControlName="nome" maxlength="120" autocomplete="off"><small class="field-error">@if (novoForm.controls.nome.touched && novoForm.controls.nome.invalid) { Informe um nome com até 120 caracteres. }</small></div>
+                <div class="field"><label for="usuario-email">E-mail</label><input id="usuario-email" type="email" formControlName="email" maxlength="160" autocomplete="off"><small class="field-error">@if (novoForm.controls.email.touched && novoForm.controls.email.invalid) { Informe um e-mail válido. }</small></div>
+                <div class="field"><label for="usuario-cpf">CPF</label><input id="usuario-cpf" formControlName="cpf" inputmode="numeric" maxlength="14" autocomplete="off"><small class="field-error">@if (novoForm.controls.cpf.touched && novoForm.controls.cpf.invalid) { Informe os 11 dígitos do CPF. }</small></div>
+                <div class="field"><label for="usuario-novo-papel">Perfil de acesso</label><select id="usuario-novo-papel" formControlName="papel"><option value="USER">Usuário</option><option value="ADMIN">Administrador</option></select></div>
+                <div class="field"><label for="usuario-senha">Senha inicial</label><input id="usuario-senha" type="password" formControlName="senha" autocomplete="new-password" maxlength="72"><small class="field-error">@if (novoForm.controls.senha.touched && novoForm.controls.senha.invalid) { Use pelo menos 8 caracteres e até 72 bytes. }</small></div>
+                <div class="field"><label for="usuario-confirmacao">Confirmar senha</label><input id="usuario-confirmacao" type="password" formControlName="confirmacao" autocomplete="new-password" maxlength="72"><small class="field-error">@if (novoForm.controls.confirmacao.touched && (novoForm.controls.confirmacao.invalid || novoForm.hasError('senhasDiferentes'))) { As senhas devem ser iguais. }</small></div>
+                <button class="button button-primary full" type="submit" [disabled]="enviando() || incerto()">{{ enviando() ? 'Cadastrando…' : 'Cadastrar usuário' }}</button>
+              </form>
+            } @else if (modoAtual === 'editar') {
+              @if (ultimoAdministradorSelecionado()) {
+                <p class="notice user-protection" role="status"><fc-icon name="lock" /><span>Esta conta é o último administrador ativo. Para alterar seu perfil ou desativá-la, cadastre ou ative outro administrador primeiro.</span></p>
+              }
+              <form [formGroup]="edicaoForm" (ngSubmit)="salvarEdicao()" novalidate>
+                <div class="field"><label for="usuario-editar-nome">Nome completo</label><input id="usuario-editar-nome" formControlName="nome" maxlength="120" autocomplete="off"><small class="field-error">@if (edicaoForm.controls.nome.touched && edicaoForm.controls.nome.invalid) { Informe um nome com até 120 caracteres. }</small></div>
+                <div class="field"><label for="usuario-editar-email">E-mail</label><input id="usuario-editar-email" type="email" formControlName="email" maxlength="160" autocomplete="off"><small class="field-error">@if (edicaoForm.controls.email.touched && edicaoForm.controls.email.invalid) { Informe um e-mail válido. }</small></div>
+                <div class="field"><label for="usuario-editar-papel">Perfil de acesso @if (ultimoAdministradorSelecionado()) { <fc-icon name="lock" /> }</label><select id="usuario-editar-papel" formControlName="papel"><option value="USER">Usuário</option><option value="ADMIN">Administrador</option></select></div>
+                <div class="field"><label for="usuario-ativo">Situação da conta @if (ultimoAdministradorSelecionado()) { <fc-icon name="lock" /> }</label><select id="usuario-ativo" formControlName="ativo"><option [ngValue]="true">Ativa</option><option [ngValue]="false">Inativa</option></select></div>
+                @if (confirmacao(); as alteracao) {
+                  <div class="notice user-confirmation" role="region" aria-label="Confirmar alteração de acesso">
+                    <strong>Confirmar alteração de acesso?</strong><p>{{ alteracao.nome }} passará a ter o perfil {{ alteracao.papel === 'ADMIN' ? 'Administrador' : 'Usuário' }}, com a conta {{ alteracao.ativo ? 'ativa' : 'inativa' }}.</p>
+                    <div class="user-actions"><button class="button button-primary" type="button" (click)="confirmarEdicao()" [disabled]="enviando() || incerto()">Confirmar alteração</button><button class="button button-quiet" type="button" (click)="cancelarConfirmacao()" [disabled]="enviando()">Voltar</button></div>
+                  </div>
+                } @else { <button class="button button-primary full" type="submit" [disabled]="enviando() || incerto()">{{ enviando() ? 'Salvando…' : 'Salvar alterações' }}</button> }
+              </form>
+            } @else {
+              <p class="muted user-password-target">Defina uma nova senha para <strong>{{ selecionado()?.nome }}</strong>.</p>
+              <form [formGroup]="senhaForm" (ngSubmit)="salvarSenha()" novalidate>
+                <div class="field"><label for="usuario-nova-senha">Nova senha</label><input id="usuario-nova-senha" type="password" formControlName="senha" autocomplete="new-password" maxlength="72"><small class="field-error">@if (senhaForm.controls.senha.touched && senhaForm.controls.senha.invalid) { Use pelo menos 8 caracteres e até 72 bytes. }</small></div>
+                <div class="field"><label for="usuario-confirmar-nova-senha">Confirmar nova senha</label><input id="usuario-confirmar-nova-senha" type="password" formControlName="confirmacao" autocomplete="new-password" maxlength="72"><small class="field-error">@if (senhaForm.controls.confirmacao.touched && (senhaForm.controls.confirmacao.invalid || senhaForm.hasError('senhasDiferentes'))) { As senhas devem ser iguais. }</small></div>
+                <button class="button button-primary full" type="submit" [disabled]="enviando() || incerto()">{{ enviando() ? 'Redefinindo…' : 'Redefinir senha' }}</button>
+              </form>
+            }
+            <button class="button button-quiet full user-cancel" type="button" (click)="cancelar()" [disabled]="enviando()">Cancelar</button>
+          </div>
+        </section>
+      }
+    </div>
+  }
+</section>

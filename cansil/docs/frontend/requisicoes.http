@@ -8,7 +8,7 @@
 POST {{baseUrl}}/api/auth/cadastro
 Content-Type: application/json
 
-{"nome":"Usuário de teste","email":"frontend@example.invalid","cpf":"12312312312","senha":"senha-falsa-de-teste"}
+{"nome":"Usuário de teste","email":"frontend@example.invalid","cpf":"00000000000","senha":"senha-falsa-de-teste"}
 
 ### Login
 POST {{baseUrl}}/api/auth/login
@@ -17,7 +17,7 @@ Content-Type: application/json
 {"email":"frontend@example.invalid","senha":"senha-falsa-de-teste"}
 
 ### Usuário conectado
-GET {{baseUrl}}/api/usuarios/me
+GET {{baseUrl}}/api/auth/me
 Authorization: Bearer {{token}}
 
 ### Carteira (não consulta providers)
@@ -37,11 +37,12 @@ POST {{baseUrl}}/api/corretoras
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{"cnpj":"{{cnpj}}","mercado":"BR"}
+{"cnpj":"{{cnpj}}"}
 
 # Para regularizar um vínculo antigo da própria conta, envie também
-# "corretoraLegadaId": ID_DA_CORRETORA_LEGADA. Preserve mercado BR.
-# USA aceita cadastro, mas as operações aguardam fonte de ativos compatível.
+# "corretoraLegadaId": ID_DA_CORRETORA_LEGADA.
+# A mesma corretora pode operar em BR e USA; o mercado da operação define BRL/USD.
+# A disponibilidade de ativos e cotações depende da cobertura do provedor.
 
 ### Buscar ativos (não consulta nem grava cotação)
 GET {{baseUrl}}/api/ativos?busca=PETR&pagina=0&tamanho=20
@@ -56,7 +57,7 @@ POST {{baseUrl}}/api/transacoes
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{"simbolo":"PETR4","corretoraId":{{corretoraId}},"tipo":"COMPRA","quantidade":"10","valorUnitario":"20.50","dataOperacao":"2026-09-02T10:00:00"}
+{"mercado":"BR","simbolo":"PETR4","corretoraId":{{corretoraId}},"tipo":"COMPRA","quantidade":"10","valorUnitario":"20.50"}
 
 ### Operações
 GET {{baseUrl}}/api/transacoes

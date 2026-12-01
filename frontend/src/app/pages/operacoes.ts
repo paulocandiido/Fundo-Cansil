@@ -5,13 +5,17 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { finalize, startWith } from 'rxjs';
 import { Api, ErroApi } from '../core/api';
-import { AtivoCatalogo, Corretora, Mercado, NovaTransacao, PosicaoCorretora, TipoTransacao, Transacao } from '../core/modelos';
+import { AtivoCatalogo, Consulta, Corretora, Cotacao, Mercado, NovaTransacao, PosicaoCorretora, TipoTransacao, Transacao } from '../core/modelos';
 import { OperacaoEmEnvio } from '../core/operacao-em-envio';
 import { Sessao } from '../core/sessao';
 import { DataLocalPipe, decimalParaApi, decimalPositivo, simboloValido } from '../core/operacao-validadores';
+import { AssetBadge, UiIcon } from '../shared/ui';
+import { SeriesChart } from '../shared/chart';
+import { pontosConsultas } from '../shared/visual';
+import { variacaoEntreConsultas } from './consultas-visuais';
 
 @Component({
-  selector: 'app-operacoes', imports: [ReactiveFormsModule, DecimalPipe, DataLocalPipe, RouterLink],
+  selector: 'app-operacoes', imports: [ReactiveFormsModule, DecimalPipe, DataLocalPipe, RouterLink, AssetBadge, UiIcon, SeriesChart],
   templateUrl: './operacoes.html',
 })
 export class OperacoesPage implements OnInit {
@@ -23,6 +27,7 @@ export class OperacoesPage implements OnInit {
   private versaoHistorico = 0;
   private versaoBusca = 0;
   private versaoCotacao = 0;
+  private versaoConsultas = 0;
   private atalhoPendente = true;
   private loginPendente = false;
   readonly enviando = inject(OperacaoEmEnvio).ativa;
@@ -43,6 +48,11 @@ export class OperacoesPage implements OnInit {
   readonly carregandoCotacao = signal(false);
   readonly erroCotacao = signal('');
   readonly erroApoio = signal('');
+  readonly cotacaoSelecionada = signal<Cotacao | null>(null);
+  readonly consultas = signal<Consulta[]>([]);
+  readonly carregandoConsultas = signal(false);
+  readonly consultasCarregadas = signal(false);
+  readonly erroConsultas = signal('');
   readonly paginaAtivos = signal(0);
   readonly totalAtivos = signal(0);
   readonly tamanhoPagina = 20;
@@ -57,6 +67,9 @@ export class OperacoesPage implements OnInit {
   });
   readonly mercado = toSignal(this.form.controls.mercado.valueChanges.pipe(startWith(this.form.controls.mercado.value)),{initialValue:this.form.controls.mercado.value});
   readonly moeda = computed(()=>this.mercado() === 'USA' ? 'USD' : 'BRL');
+  readonly simboloSelecionado = toSignal(this.form.controls.simbolo.valueChanges.pipe(startWith(this.form.controls.simbolo.value)), { initialValue: this.form.controls.simbolo.value });
+  readonly pontos = computed(() => pontosConsultas(this.consultas(), this.simboloSelecionado(), this.moeda()));
+  readonly comparacao = computed(() => variacaoEntreConsultas(this.consultas(), this.simboloSelecionado(), this.moeda()));
   readonly ativosProprios = computed(()=>[...new Set(this.posicoesProprias().filter(p=>(p.moeda ?? 'BRL')===this.moeda()).map(p=>p.simbolo))].sort());
   codigoInformado(){const s=this.buscaAtivo().trim().toUpperCase();return /^[A-Z0-9][A-Z0-9.-]{0,19}$/.test(s)&&!this.ativosEncontrados().some(a=>a.simbolo===s)&&!this.ativosProprios().includes(s)?s:'';}
   ativosPropriosAlternativos(){const encontrados=new Set(this.ativosEncontrados().map(a=>a.simbolo));return this.ativosProprios().filter(s=>!encontrados.has(s));}
@@ -122,6 +135,7 @@ export class OperacoesPage implements OnInit {
     })).subscribe({
       next:cotacao=>{
         if(versao!==this.versaoCotacao||this.form.controls.simbolo.value!==simbolo)return;
+        this.cotacaoSelecionada.set(cotacao);
         if(this.form.controls.valorUnitario.value==='')this.form.controls.valorUnitario.setValue(this.precoParaFormulario(cotacao.preco));
       },
       error:(e:ErroApi)=>{
@@ -145,6 +159,25 @@ export class OperacoesPage implements OnInit {
   }
   private limparCotacaoSelecionada(){
     ++this.versaoCotacao;this.carregandoCotacao.set(false);this.erroCotacao.set('');this.form.controls.valorUnitario.setValue('');
+    ++this.versaoConsultas;this.cotacaoSelecionada.set(null);this.consultas.set([]);this.consultasCarregadas.set(false);this.carregandoConsultas.set(false);this.erroConsultas.set('');
+  }
+  carregarConsultas() {
+    if (!this.simboloSelecionado() || this.enviando() || this.carregandoConsultas()) return;
+    const versao = ++this.versaoConsultas;
+    this.carregandoConsultas.set(true); this.erroConsultas.set('');
+    this.api.historicoConsultas().pipe(takeUntilDestroyed(this.destroyRef), finalize(() => {
+      if (versao === this.versaoConsultas) this.carregandoConsultas.set(false);
+    })).subscribe({
+      next: itens => { if (versao === this.versaoConsultas) { this.consultas.set(itens); this.consultasCarregadas.set(true); } },
+      error: (erro: ErroApi) => { if (versao === this.versaoConsultas) this.erroConsultas.set(erro.message); this.autenticacao(erro); },
+    });
+  }
+  limparFormulario() {
+    if (this.enviando() || this.incerto()) return;
+    this.atalhoPendente = false; ++this.versaoBusca;
+    this.form.reset({ mercado: this.form.controls.mercado.value, simbolo: '', corretoraId: 0, tipo: 'COMPRA', quantidade: '', valorUnitario: '' });
+    this.buscaAtivo.set(''); this.ativosEncontrados.set([]); this.totalAtivos.set(0); this.erroCatalogo.set(''); this.carregandoAtivos.set(false);
+    this.limparCotacaoSelecionada();
   }
   private precoParaFormulario(preco:number){
     return Number(preco).toFixed(6).replace(/0+$/,'').replace(/\.$/,'').replace('.',',');
@@ -154,6 +187,7 @@ export class OperacoesPage implements OnInit {
     const preco=Number(this.form.controls.valorUnitario.value.trim().replace(',','.'));
     return Number.isFinite(quantidade)&&Number.isFinite(preco)&&quantidade>0&&preco>0?quantidade*preco:0;
   }
+  rotuloMoeda(moeda: string) { return moeda === 'BRL' ? 'R$' : moeda === 'USD' ? 'US$' : moeda; }
   private carregarApoio(){
     this.api.corretoras().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next:c=>{this.corretoras.set(c);this.tentarAtalho();},error:(e:ErroApi)=>{this.erroApoio.set(e.message);this.autenticacao(e);}
@@ -194,6 +228,7 @@ export class OperacoesPage implements OnInit {
       .subscribe({ next: registrada => {
         this.sucesso.set(`${registrada.tipo === 'COMPRA' ? 'Compra' : 'Venda'} de ${registrada.simbolo} em ${registrada.corretora.nome} registrada. Operação #${registrada.id}.`);
         this.form.reset({ mercado:'BR', simbolo: '', corretoraId:0, tipo: 'COMPRA', quantidade: '', valorUnitario: '' });this.buscaAtivo.set('');this.ativosEncontrados.set([]);
+        this.limparCotacaoSelecionada();
         if (!this.loginPendente) { this.carregarHistorico(); this.carregarApoio(); }
       }, error: (erro: ErroApi) => {
         if (erro.resultadoIncerto) { ++this.versaoHistorico; this.carregando.set(false); }

@@ -40,11 +40,12 @@ No front, configure apenas a URL pública da API. **Não copie o `.env` do backe
 ## 2. Ordem sugerida das telas
 
 1. Cadastro e login.
-2. Cabeçalho com nome do usuário obtido de `/api/usuarios/me` e botão sair.
+2. Cabeçalho com nome e papel do usuário obtidos de `/api/auth/me` e botão sair.
 3. Cadastro de corretora: consultar CNPJ e conferir razão social, sem escolher mercado.
 4. Carteira e histórico de transações (funcionam sem cotação externa).
 5. Formulário de compra/venda com identificação da moeda, sem restrição por mercado da corretora.
 6. Consulta de cotação, histórico de consultas e atualização de valores diretamente na carteira.
+7. Administração de usuários em `/usuarios`, exclusiva para contas com `papel: ADMIN`.
 
 Cadastre um usuário próprio de desenvolvimento. Não use contas fictícias deixadas pelos testes anteriores. Cadastro não faz login automaticamente.
 
@@ -54,9 +55,14 @@ Todas as rotas abaixo usam JSON. Envie `Content-Type: application/json` nos POST
 
 | Método e rota | Resposta de sucesso |
 | --- | --- |
-| POST `/api/auth/cadastro` | 201, `{id,nome,email}` |
+| POST `/api/auth/cadastro` | 201, `{id,nome,email,papel}`; novas contas recebem `USER` |
 | POST `/api/auth/login` | 200, `{token,tipo,expiraEmSegundos}` |
-| GET `/api/usuarios/me` | 200, `{id,nome,email}` |
+| GET `/api/auth/me` | 200, `{id,nome,email,papel}` |
+| GET `/api/usuarios` | Somente `ADMIN`: 200, lista `{id,nome,email,papel,ativo}` |
+| GET `/api/usuarios/{id}` | Somente `ADMIN`: 200, `{id,nome,email,papel,ativo}` |
+| POST `/api/usuarios` | Somente `ADMIN`: entrada `{nome,email,cpf,senha,papel}`; 201 e `Location` |
+| PUT `/api/usuarios/{id}` | Somente `ADMIN`: entrada `{nome,email,papel,ativo}`; 200, sem alterar CPF ou senha |
+| PUT `/api/usuarios/{id}/senha` | Somente `ADMIN`: entrada `{senha}`; 204 sem corpo |
 | GET `/api/corretoras` | 200, lista própria não removida `{id,codigo,nome,ativa,legada,cnpj,mercado,verificadoEm,removida}` ordenada por nome |
 | GET `/api/corretoras/cnpj/{cnpj}` | 200, `{cnpj,razaoSocial,situacaoCadastral,ativa,consultadoEm}`; envie CNPJ normalizado sem máscara |
 | POST `/api/corretoras` | 201, cadastro ou regularização; entrada `{cnpj,corretoraLegadaId?}` |
@@ -71,6 +77,12 @@ Todas as rotas abaixo usam JSON. Envie `Content-Type: application/json` nos POST
 | GET `/api/carteira/avaliacao` | 200, lista `{simbolo,quantidade,precoMedio,cotacaoAtual,fonte,custoTotal,valorAtual,lucroPrejuizo,lucroPrejuizoPercentual}` |
 
 Listas vazias retornam `[]`, não 404. Não há paginação nem edição/exclusão de transações. Nunca envie `usuarioId`: a identidade vem do JWT. A carteira lista somente posições abertas. As rotas legadas de produtos não fazem parte do fluxo financeiro.
+
+Administração: o frontend esconde o menu **Usuários** de contas comuns e protege a navegação, mas a autorização efetiva é aplicada no backend com `@PreAuthorize`. `USER` recebe 403 na API administrativa. A rota legada `/api/usuarios/me` continua disponível ao próprio usuário autenticado. A listagem administrativa não expõe CPF, senha ou hash. Não há `DELETE` de usuários: altere `ativo` para desativar. Ao editar a própria conta, mudar e-mail/papel/situação ou redefinir a própria senha, a interface encerra a sessão quando necessário e exige novo login.
+
+A edição de contas passa a ser feita pela aba **Usuários**; `APP_ADMIN_*` no `.env` serve apenas para a criação inicial e não sobrescreve contas existentes. Mudanças de papel e desativação afetam novos logins; tokens emitidos anteriormente mantêm as claims até expirar, conforme a limitação didática da Aula 14.
+
+A Aula 14 adiciona `uid` ao JWT para fixar o dono da sessão pelo ID e impedir troca de identidade quando um e-mail é editado/reutilizado. Após atualizar o backend, faça novo login: tokens antigos sem esse identificador recebem 401.
 
 Cadastro: `{nome,email,cpf,senha}`; nome até 120 caracteres, email até 160, CPF de 11 dígitos ou formato `000.000.000-00`. O formato do CPF é validado, não os dígitos verificadores. Senha com pelo menos 8 caracteres e no máximo 72 bytes UTF-8 (acentos podem ocupar mais de um byte).
 
@@ -111,7 +123,7 @@ try {
 }
 ```
 
-JWT fica apenas em memória. Ao recarregar a página será necessário entrar novamente; não há refresh token. `api.logout()` remove o token local; ele não revoga tokens já emitidos no servidor. Evite localStorage e cookies improvisados. Desabilite botões durante envio de login e transações e não repita POST automaticamente após falha de rede: confira o histórico antes de reenviar para evitar duplicação.
+JWT fica apenas em memória. Ao recarregar a página será necessário entrar novamente; não há refresh token. `api.logout()` remove o token local; ele não revoga tokens já emitidos no servidor. Tokens antigos deixam de funcionar quando o segredo ou o emissor muda. Evite localStorage e cookies improvisados. Desabilite botões durante envio de login e transações e não repita POST automaticamente após falha de rede: confira o histórico antes de reenviar para evitar duplicação.
 
 `docs/frontend/requisicoes.http` contém exemplos copiáveis para um cliente HTTP. Os dados são falsos; use cópia privada se inserir credenciais reais. A compra de exemplo grava no banco.
 
@@ -125,7 +137,7 @@ São testes de execução com respostas simuladas, não uma compilação estáti
 
 ## 5. Estados e erros que as telas devem tratar
 
-Formato habitual: `{timeStamp,status,error,message,path}`. `timeStamp` é epoch em milissegundos. Use o status para decidir a ação; não dependa do texto exato.
+Formato habitual: `{timeStamp,status,error,message,path}`. `timeStamp` é epoch em milissegundos. Use o status para decidir a ação; não dependa do texto exato. A tentativa de rebaixar ou desativar o último administrador ativo acrescenta `code: "ULTIMO_ADMINISTRADOR"` à resposta 409. Mostre a orientação para cadastrar ou ativar outro ADMIN e atualize a lista, sem repetir a alteração.
 
 | Status | Tratamento |
 | --- | --- |
@@ -133,7 +145,7 @@ Formato habitual: `{timeStamp,status,error,message,path}`. `timeStamp` é epoch 
 | 401 | Login inválido ou sessão ausente/expirada; pedir autenticação |
 | 403 | Acesso negado; se o navegador bloquear a resposta, conferir CORS |
 | 404 | CNPJ não encontrado na fonte cadastral ou recurso inexistente |
-| 409 | Email/CPF já cadastrado ou CNPJ já vinculado à conta |
+| 409 | Email/CPF já cadastrado, CNPJ já vinculado à conta ou proteção do último administrador ativo (distinguir pelo `code`) |
 | 422 | Regra de negócio, por exemplo venda acima do saldo |
 | 503 | Cotação ou consulta cadastral indisponível, conforme a rota; manter carteira e histórico acessíveis |
 | Erro de rede | Verificar API/Docker/CORS; não assumir que uma transação falhou antes de consultar histórico |

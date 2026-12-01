@@ -6,9 +6,11 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+import jakarta.validation.groups.Default;
 
 import java.net.URI;
 import java.util.List;
@@ -62,8 +64,9 @@ public class ProdutoResource {
     }
 
     @PostMapping
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ProdutoDTO> create(
-            @RequestBody @Validated(ProdutoDTO.Create.class) ProdutoDTO dto) {
+            @RequestBody @Validated({ProdutoDTO.Create.class, Default.class}) ProdutoDTO dto) {
 
         ProdutoDTO created = service.create(dto);
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
@@ -74,13 +77,15 @@ public class ProdutoResource {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ProdutoDTO> update(@PathVariable Long id,
-            @RequestBody @Validated(ProdutoDTO.Update.class) ProdutoDTO dto) {
+            @RequestBody @Validated({ProdutoDTO.Update.class, Default.class}) ProdutoDTO dto) {
         dto.setIdProduto(id);
         return ResponseEntity.ok(service.update(id, dto));
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         service.delete(id);
         return ResponseEntity.noContent().build();

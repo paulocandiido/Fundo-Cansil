@@ -10,6 +10,8 @@ import com.curso.services.exceptions.*;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -20,7 +22,7 @@ class ReviewRegressionTest {
     @Test void corridaDeCadastroRetornaConflitoSemDetalhesDoBanco() {
         var repo=mock(UsuarioRepository.class);
         when(repo.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("SQL segredo 12345678901"));
-        var service=new AuthService(repo,mock(PasswordEncoder.class),mock(JwtService.class));
+        var service=new AuthService(repo,mock(PasswordEncoder.class),mock(JwtService.class),mock(AuthenticationManager.class));
         var error=assertThrows(ConflitoException.class,()->service.cadastrar(new CadastroRequest("Ana","ana@test.com","12345678901","senha123")));
         assertEquals("E-mail ou CPF já cadastrado",error.getMessage());
         assertNull(error.getCause());
@@ -28,19 +30,23 @@ class ReviewRegressionTest {
     @Test void loginComMaisDe72BytesNaoChegaAoBcrypt() {
         var repo=mock(UsuarioRepository.class);
         var encoder=mock(PasswordEncoder.class);
-        var service=new AuthService(repo,encoder,mock(JwtService.class));
+        var manager=mock(AuthenticationManager.class);
+        var service=new AuthService(repo,encoder,mock(JwtService.class),manager);
         assertThrows(BadCredentialsException.class,()->service.login(new LoginRequest("a@test.com","é".repeat(40))));
-        verifyNoInteractions(repo,encoder);
+        verifyNoInteractions(repo,encoder,manager);
     }
     @Test void loginNormalizaEspacosDoEmail() {
         var repo=mock(UsuarioRepository.class);
-        var service=new AuthService(repo,mock(PasswordEncoder.class),mock(JwtService.class));
+        var manager=mock(AuthenticationManager.class);
+        when(manager.authenticate(any())).thenThrow(new BadCredentialsException("inválida"));
+        var service=new AuthService(repo,mock(PasswordEncoder.class),mock(JwtService.class),manager);
         assertThrows(BadCredentialsException.class,()->service.login(new LoginRequest(" a@test.com ","senha123")));
-        verify(repo).findByEmailIgnoreCase("a@test.com");
+        verify(manager).authenticate(argThat(authentication -> authentication instanceof UsernamePasswordAuthenticationToken
+                && authentication.getName().equals("a@test.com")));
     }
     @Test void cadastroRejeitaSenhaCurtaMesmoForaDaApi() {
         var repo=mock(UsuarioRepository.class);
-        var service=new AuthService(repo,mock(PasswordEncoder.class),mock(JwtService.class));
+        var service=new AuthService(repo,mock(PasswordEncoder.class),mock(JwtService.class),mock(AuthenticationManager.class));
         assertThrows(IllegalArgumentException.class,()->service.cadastrar(new CadastroRequest("Ana","a@test.com","12345678901","a")));
         verifyNoInteractions(repo);
     }

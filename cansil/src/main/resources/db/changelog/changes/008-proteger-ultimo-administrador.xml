@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="013-bloqueio-ultimo-administrador" author="codex">
+        <createTable tableName="administracao_lock">
+            <column name="id" type="INT">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+        </createTable>
+        <insert tableName="administracao_lock">
+            <column name="id" valueNumeric="1"/>
+        </insert>
+        <rollback>
+            <dropTable tableName="administracao_lock"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

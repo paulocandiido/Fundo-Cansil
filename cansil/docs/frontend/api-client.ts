@@ -1,7 +1,7 @@
 /** Referência sem framework. JWT somente em memória; nenhuma chave de provider pertence ao front. */
 export type FonteCotacao = 'BRAPI' | 'ALPHA_VANTAGE' | 'HG_FINANCE';
 export type TipoTransacao = 'COMPRA' | 'VENDA';
-export interface Usuario { id: number; nome: string; email: string }
+export interface Usuario { id: number; nome: string; email: string; papel: 'ADMIN' | 'USER' }
 export interface Cadastro { nome: string; email: string; cpf: string; senha: string }
 export interface Login { email: string; senha: string }
 export interface TokenResponse { token: string; tipo: string; expiraEmSegundos: number }
@@ -47,7 +47,7 @@ export class ApiClient {
     this.token = response.token;
     return response;
   }
-  me(): Promise<Usuario> { return this.request('/api/usuarios/me'); }
+  me(): Promise<Usuario> { return this.request('/api/auth/me'); }
   cotacao(simbolo: string): Promise<Cotacao> { return this.request(`/api/cotacoes/${encodeURIComponent(simbolo.trim().toUpperCase())}`); }
   historicoConsultas(): Promise<Consulta[]> { return this.request('/api/cotacoes/historico'); }
   transacoes(): Promise<Transacao[]> { return this.request('/api/transacoes'); }

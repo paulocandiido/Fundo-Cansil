@@ -21,7 +21,7 @@ describe('Contrato com o backend', () => {
     const login = http.expectOne('http://localhost:8080/api/auth/login');
     expect(login.request.method).toBe('POST'); expect(login.request.headers.has('Authorization')).toBe(false);
     login.flush({ token: 'token-falso', tipo: 'Bearer', expiraEmSegundos: 3600 });
-    const me = http.expectOne('http://localhost:8080/api/usuarios/me');
+    const me = http.expectOne('http://localhost:8080/api/auth/me');
     expect(me.request.headers.get('Authorization')).toBe('Bearer token-falso');
     me.flush(usuario);
     expect(await promise).toEqual(usuario); expect(sessao.usuario()).toEqual(usuario);
@@ -70,6 +70,21 @@ describe('Contrato com o backend', () => {
     expect((await result).status).toBe(0); expect(sessao.usuario()).toEqual(usuario);
   });
   it('logout remove identidade e token da memória', () => { entrar(); sessao.limpar(); expect(sessao.usuario()).toBeNull(); expect(sessao.obterToken()).toBeNull(); });
+  it('distingue a proteção do último administrador de e-mail duplicado', async () => {
+    entrar();
+    const dados = { nome: 'Admin', email: 'admin@teste.invalid', papel: 'USER' as const, ativo: true };
+    const protegido = firstValueFrom(api.atualizarUsuario(1, dados)).catch(erro => erro);
+    http.expectOne('http://localhost:8080/api/usuarios/1').flush({ code: 'ULTIMO_ADMINISTRADOR', message: '<script>' },
+      { status: 409, statusText: 'Conflict' });
+    const erro = await protegido;
+    expect(erro.codigo).toBe('ULTIMO_ADMINISTRADOR');
+    expect(erro.message).toContain('pelo menos um administrador ativo');
+    expect(erro.message).not.toContain('<script>'); expect(erro.resultadoIncerto).toBe(false);
+    const duplicado = firstValueFrom(api.atualizarUsuario(1, dados)).catch(erro => erro);
+    http.expectOne('http://localhost:8080/api/usuarios/1').flush({ message: 'duplicado' }, { status: 409, statusText: 'Conflict' });
+    expect((await duplicado).message).toBe('Já existe uma conta com esse e-mail ou CPF.');
+    expect(sessao.usuario()).toEqual(usuario);
+  });
 });
 
 describe('Conexão same-origin no Docker', () => {
@@ -82,7 +97,7 @@ describe('Conexão same-origin no Docker', () => {
     const request = http.expectOne('/api/auth/login');
     expect(request.request.headers.has('Authorization')).toBe(false);
     request.flush({ token: 'token-falso', tipo: 'Bearer', expiraEmSegundos: 3600 });
-    const identidade = http.expectOne('/api/usuarios/me');
+    const identidade = http.expectOne('/api/auth/me');
     expect(identidade.request.headers.get('Authorization')).toBe('Bearer token-falso');
     identidade.flush(usuario);
     expect(await login).toEqual(usuario);

@@ -1,0 +1,23 @@
+<a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+<div class="app-frame" [class.authenticated]="!!sessao.usuario()" [class.mobile-nav-open]="menuAberto()" (keydown.escape)="menuAberto.set(false)">
+  @if (sessao.usuario(); as usuario) {
+    @if (menuAberto()) { <button class="nav-scrim" type="button" (click)="menuAberto.set(false)" aria-label="Fechar menu"></button> }
+    <aside class="sidebar" aria-label="Navegação do Fundo Cansil">
+      <a class="brand" routerLink="/carteira" aria-label="Fundo Cansil, início">
+        <svg class="brand-symbol" viewBox="0 0 40 40" fill="none" aria-hidden="true"><path d="M4 10 18 2l7 4-14 8v6l10-6v7l-10 6v10l-7-4V10Zm17 4 11-6 7 4-11 6v10l11 6-7 4-11-6V14Z" fill="currentColor"/></svg>
+        <span class="brand-divider"></span><span>Fundo <span class="brand-light">Cansil</span></span>
+      </a>
+      <div class="sidebar-caption">SEU PATRIMÔNIO</div>
+      <nav id="navegacao-principal" class="side-nav" aria-label="Navegação principal">
+        @for (pagina of paginas; track pagina.rota) { <a [routerLink]="pagina.rota" routerLinkActive="active" ariaCurrentWhenActive="page" [attr.aria-disabled]="operacaoEmEnvio.ativa() || null"><fc-icon [name]="pagina.icone"/><span>{{ pagina.nome }}</span></a> }
+        @if (usuario.papel === 'ADMIN') { <a routerLink="/usuarios" routerLinkActive="active" ariaCurrentWhenActive="page" [attr.aria-disabled]="operacaoEmEnvio.ativa() || null"><fc-icon name="usuarios"/><span>Usuários</span></a> }
+      </nav>
+      <div class="sidebar-profile"><div class="profile-identity"><span class="profile-avatar" [class.admin]="usuario.papel === 'ADMIN'" aria-hidden="true">{{ iniciais(usuario.nome) }}</span><div class="profile-labels"><span class="user-name">{{ usuario.nome }}</span>@if(usuario.papel === 'ADMIN') { <span class="user-role">Administrador</span> }</div></div><button class="signout" type="button" [disabled]="operacaoEmEnvio.ativa()" (click)="sair()"><fc-icon name="sair"/>Sair</button></div>
+    </aside>
+    <header class="workspace-topbar"><div class="breadcrumb"><button class="menu-toggle icon-button" type="button" (click)="menuAberto.set(!menuAberto())" [attr.aria-expanded]="menuAberto()" aria-controls="navegacao-principal" [attr.aria-label]="menuAberto() ? 'Fechar menu de navegação' : 'Abrir menu'"><fc-icon [name]="menuAberto()?'close':'menu'"/></button><span class="breadcrumb-section">{{ rota().startsWith('/usuarios') ? 'Administração' : 'Visão geral' }}</span><span class="breadcrumb-separator" aria-hidden="true">/</span><strong>{{ titulo() }}</strong></div><div class="topbar-context"><time>{{ dataHoje }}</time>@if(rota().startsWith('/usuarios')) { <span class="admin-context"><fc-icon name="shield"/>Área administrativa</span> }@else{ <span class="app-context">Gestão de investimentos</span> }</div></header>
+  } @else {
+    <header class="public-topbar"><a class="brand" routerLink="/login" aria-label="Fundo Cansil, início"><svg class="brand-symbol" viewBox="0 0 40 40" fill="none" aria-hidden="true"><path d="M4 10 18 2l7 4-14 8v6l10-6v7l-10 6v10l-7-4V10Zm17 4 11-6 7 4-11 6v10l11 6-7 4-11-6V14Z" fill="currentColor"/></svg><span class="brand-divider"></span><span>Fundo <span class="brand-light">Cansil</span></span></a><span class="environment">Gestão de investimentos</span></header>
+  }
+  <main id="conteudo" tabindex="-1"><router-outlet/></main>
+  <footer class="footer"><span>Fundo Cansil</span><span>Gestão de investimentos</span></footer>
+</div>

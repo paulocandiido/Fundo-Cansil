@@ -13,7 +13,8 @@ class ConfiguracaoTest {
         .withPropertyValues("cotacao.brapi.base-url=http://localhost","cotacao.brapi.token=fake",
             "cotacao.alphavantage.base-url=http://localhost","cotacao.alphavantage.token=fake",
             "cotacao.hgfinance.base-url=http://localhost","cotacao.hgfinance.token=fake",
-            "jwt.secret=fake-secret-for-tests-only-123456789","jwt.expiration-seconds=3600");
+            "app.jwt.secret=fake-secret-for-tests-only-123456789","app.jwt.expiration=60m",
+            "app.jwt.issuer=fundo-cansil-test");
     @Test void propriedadesValidasInicializam() { runner.run(context->assertThat(context).hasNotFailed()); }
     @Test void fontesDesativadasNaoExigemTokens() {
         runner.withPropertyValues("cotacao.alphavantage.enabled=false", "cotacao.alphavantage.token=",
@@ -31,6 +32,7 @@ class ConfiguracaoTest {
         runner.withPropertyValues("cotacao.brapi.enabled=false", "cotacao.brapi.token=")
             .run(context -> assertThat(context).hasFailed());
     }
-    @Test void segredoVazioImpedeInicializacao() { runner.withPropertyValues("jwt.secret=").run(context->assertThat(context).hasFailed()); }
-    @Test void expiracaoInvalidaImpedeInicializacao() { runner.withPropertyValues("jwt.expiration-seconds=0").run(context->assertThat(context).hasFailed()); }
+    @Test void segredoCurtoImpedeInicializacao() { runner.withPropertyValues("app.jwt.secret=curta").run(context->assertThat(context).hasFailed()); }
+    @Test void expiracaoInvalidaImpedeInicializacao() { runner.withPropertyValues("app.jwt.expiration=0s").run(context->assertThat(context).hasFailed()); }
+    @Test void emissorVazioImpedeInicializacao() { runner.withPropertyValues("app.jwt.issuer=").run(context->assertThat(context).hasFailed()); }
 }

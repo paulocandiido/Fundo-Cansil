@@ -48,7 +48,7 @@ Mudar `POSTGRES_PASSWORD` no `.env` não redefine automaticamente a senha de um 
 Depois de preparar o volume e garantir que o PostgreSQL antigo está parado:
 
 ```powershell
-Set-Location C:\Users\prcan\OneDrive\Desktop\6s\GestaoAcoes\cansil
+Set-Location .\cansil
 docker compose config --quiet
 docker compose up -d --build
 docker compose ps
@@ -126,7 +126,7 @@ As portas são publicadas em todas as interfaces por padrão. Este ambiente é l
 
 O ZIP não inclui o projeto Angular. Para o Compose completo, disponibilize separadamente a pasta irmã `frontend` com Dockerfile, configuração Nginx e fontes. Para API e banco apenas, use explicitamente `docker compose up -d --build backend postgres`, após preparar o volume externo e as credenciais.
 
-O Dockerfile do backend executa `mvn verify` durante a construção. Se o OneDrive impedir a limpeza/compilação local, é possível exportar JAR e relatórios do build Linux sem alterar permissões ou apagar pastas à força:
+O Dockerfile do backend executa `mvn --batch-mode clean verify` durante a construção, com piso JaCoCo de 95% de linhas e 95% de ramos. Se o OneDrive impedir a limpeza/compilação local, é possível exportar JAR e relatórios do build Linux sem alterar permissões ou apagar pastas à força:
 
 ```powershell
 docker build --target verification-artifacts --output type=local,dest=dist/verificacao-docker .
@@ -135,3 +135,5 @@ docker build --target verification-artifacts --output type=local,dest=dist/verif
 Essa etapa opcional não substitui a imagem de execução e não contém credenciais reais. O JAR fica na raiz da pasta de saída e os relatórios em `surefire-reports`. Não confunda o ZIP somente do backend com um pacote completo do site.
 
 As verificações efetivamente executadas nesta mudança, incluindo backup, preservação de dados, healthchecks, rotas Angular, proxy e recriação isolada do backend, são registradas em `openspec/changes/docker-fundo-cansil/verification.md`. Este guia descreve o procedimento e não substitui essas evidências. Os resultados das etapas anteriores permanecem nas respectivas pastas OpenSpec com suas datas originais.
+
+O relatório de cobertura exportado fica em `dist/verificacao-docker/jacoco/index.html`, acompanhado de XML/CSV. Os resultados dos testes ficam em `dist/verificacao-docker/surefire-reports`. Consulte as evidências e a interpretação em [Aula 15](docs/aulas/AULA-15-TESTES-E-COBERTURA.md).

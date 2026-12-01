@@ -228,6 +228,7 @@ describe('Operações e consultas de investimentos', () => {
     page.form.controls.simbolo.setValue(' petr4 '); page.buscar(); page.buscar();
     http.expectOne(base + '/cotacoes/PETR4').flush({ simbolo: 'PETR4', nome: null, bolsa: null, preco: 20.5, fonte: 'NOVA_FONTE' });
     expect(page.resultado()?.fonte).toBe('NOVA_FONTE'); http.expectOne(base + '/cotacoes/historico').flush([]);
+    http.expectOne(base + '/carteira').flush([]);
   });
   it('falha de cotação não mostra o resultado anterior nem elimina a sessão', () => {
     const page = TestBed.createComponent(CotacoesPage).componentInstance;
@@ -263,8 +264,37 @@ describe('Operações e consultas de investimentos', () => {
     http.expectOne(base + '/cotacoes/historico').flush([]);
     fixture.componentInstance.form.controls.simbolo.setValue('PETR4'); fixture.componentInstance.buscar();
     http.expectOne(base + '/cotacoes/PETR4').flush({ simbolo: 'PETR4', nome: null, bolsa: null, preco: 25, fonte: 'OUTRA_FONTE' });
-    http.expectOne(base + '/cotacoes/historico').flush([]); await fixture.whenStable();
+    http.expectOne(base + '/cotacoes/historico').flush([]); http.expectOne(base + '/carteira').flush([]); await fixture.whenStable();
     expect(fixture.nativeElement.textContent).toContain('OUTRA_FONTE');
     expect(fixture.nativeElement.textContent).toContain('Bolsa não informada');
+  });
+
+  it('gráfico e posição usam somente a moeda do ativo consultado e os custos reais recebidos', () => {
+    const page = TestBed.createComponent(CotacoesPage).componentInstance;
+    page.form.controls.simbolo.setValue('PETR4'); page.buscar();
+    http.expectOne(base + '/cotacoes/PETR4').flush({ simbolo: 'PETR4', nome: 'Petrobras', bolsa: 'B3', preco: 32.1, fonte: 'BRAPI', moeda: 'BRL' });
+    http.expectOne(base + '/cotacoes/historico').flush([
+      { id: 1, simbolo: 'PETR4', valor: 31, moeda: 'BRL', fonte: 'BRAPI', consultadoEm: '2026-11-17T12:00:00Z' },
+      { id: 2, simbolo: 'PETR4', valor: 32.1, moeda: 'BRL', fonte: 'BRAPI', consultadoEm: '2026-11-18T12:00:00Z' },
+      { id: 3, simbolo: 'PETR4', valor: 200, moeda: 'USD', fonte: 'OUTRA', consultadoEm: '2026-11-18T13:00:00Z' },
+    ]);
+    http.expectOne(base + '/carteira').flush([
+      { simbolo: 'PETR4', quantidade: 2, precoMedio: 100, custoTotal: 200, moeda: 'USD' },
+      { simbolo: 'PETR4', quantidade: 400, precoMedio: 30, custoTotal: 12000, moeda: 'BRL' },
+    ]);
+    expect(page.pontos().map(p => p.valor)).toEqual([31, 32.1]);
+    expect(page.posicao()?.moeda).toBe('BRL');
+    expect(page.valorPosicao()).toBe(12840); expect(page.resultadoPosicao()).toBe(840);
+    expect(page.comparacao()?.absoluta).toBeCloseTo(1.1, 8);
+  });
+
+  it('consultas iniciadas para um ativo não reaparecem após limpar a seleção na operação', () => {
+    const page = formulario(); page.selecionarAtivo('PETR4');
+    http.expectOne(base + '/cotacoes/PETR4').flush({ simbolo: 'PETR4', preco: 32.1, moeda: 'BRL' });
+    page.carregarConsultas(); const anterior = http.expectOne(base + '/cotacoes/historico');
+    page.alterarBusca('AAPL');
+    anterior.flush([{ id: 1, simbolo: 'PETR4', valor: 32.1, fonte: 'BRAPI', moeda: 'BRL', consultadoEm: '2026-11-18T12:00:00Z' }]);
+    expect(page.consultas()).toEqual([]); expect(page.pontos()).toEqual([]);
+    expect(page.cotacaoSelecionada()).toBeNull(); expect(page.carregandoConsultas()).toBe(false);
   });
 });

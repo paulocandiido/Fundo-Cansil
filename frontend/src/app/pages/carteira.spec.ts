@@ -84,4 +84,59 @@ describe('Painel profissional da carteira', () => {
     expect(page.resumos()[0].custoTotal).toBe(25);
     expect(page.resumos()[0].precoMedio).toBe(5);
   });
+
+  it('muda a moeda dos gráficos e do resumo sem misturar posições', () => {
+    const page = pagina();
+    page.posicoes.set([
+      { simbolo: 'PETR4', quantidade: 15, precoMedio: 25, custoTotal: 375, moeda: 'BRL' },
+      { simbolo: 'AAPL', quantidade: 2, precoMedio: 100, custoTotal: 200, moeda: 'USD' },
+    ]);
+    expect(page.serieCustoCompleta().map(p => p.valor)).toEqual([200, 500, 375]);
+    page.selecionarMoeda('USD');
+    expect(page.resumoAtual().custoTotal).toBe(200);
+    expect(page.quantidadeAtual()).toBe(2);
+    expect(page.composicao().map(item => item.nome)).toEqual(['AAPL']);
+    expect(page.serieCustoCompleta().map(p => p.valor)).toEqual([200]);
+    page.selecionarMoeda('EUR');
+    expect(page.moedaAtual()).toBe('USD');
+  });
+
+  it('mantém o custo exato do servidor no resumo e no donut', () => {
+    const page = pagina();
+    page.posicoes.set([{ simbolo: 'TESTE', quantidade: 30000, precoMedio: 1.666667, custoTotal: 50000, moeda: 'BRL' }]);
+    expect(page.resumoAtual().custoTotal).toBe(50000);
+    expect(page.composicao()[0].valor).toBe(50000);
+  });
+
+  it('não aplica uma cotação de outra moeda nem inventa resultado sem preço', () => {
+    const page = pagina();
+    const posicao = { simbolo: 'TESTE', quantidade: 1, precoMedio: 10, custoTotal: 10, moeda: 'USD' };
+    page.posicoes.set([posicao]);
+    page.cotacoes.set(new Map([['TESTE', { ...posicao, moeda: 'BRL', cotacaoAtual: 20, valorAtual: 20, lucroPrejuizo: 10, lucroPrejuizoPercentual: 100, fonte: 'Teste' }]]));
+    expect(page.cotacaoAtual(posicao)).toBeNull();
+    expect(page.resumoAtual().valorAtual).toBeNull();
+    expect(page.resultadoAtual()).toBeNull();
+    expect(page.percentualAtual()).toBeNull();
+  });
+
+  it('abre na moeda com posições mesmo havendo histórico encerrado em outra moeda', () => {
+    const page = pagina();
+    page.posicoes.set([{ simbolo: 'AAPL', quantidade: 2, precoMedio: 100, custoTotal: 200, moeda: 'USD' }]);
+    expect(page.moedaAtual()).toBe('USD');
+    expect(page.posicoesAtuais().map(p => p.simbolo)).toEqual(['AAPL']);
+    page.selecionarMoeda('BRL');
+    expect(page.moedaAtual()).toBe('BRL');
+    expect(page.serieCustoCompleta().map(p => p.valor)).toEqual([200, 500, 375]);
+  });
+
+  it('não produz divisão por zero no resultado nem composição fictícia', () => {
+    const page = pagina();
+    const posicao = { simbolo: 'MINIMO', quantidade: 0.000001, precoMedio: 0, custoTotal: 0, moeda: 'BRL' };
+    page.posicoes.set([posicao]);
+    page.cotacoes.set(new Map([['MINIMO', { ...posicao, cotacaoAtual: 1, valorAtual: 0.000001, lucroPrejuizo: 0.000001, lucroPrejuizoPercentual: 0, fonte: 'Teste' }]]));
+    expect(page.resultadoAtual()).toBe(0.000001);
+    expect(page.percentualAtual()).toBeNull();
+    expect(page.composicao()).toEqual([]);
+    expect(page.posicoesAtuais()).toHaveLength(1);
+  });
 });

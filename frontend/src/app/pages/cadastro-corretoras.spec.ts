@@ -75,6 +75,7 @@ describe('Cadastro de corretoras por CNPJ', () => {
     http.expectOne(base + '/corretoras').error(new ProgressEvent('error'));
     expect(page.incerto()).toBe(true); page.salvar(); http.expectNone(base + '/corretoras');
     page.carregar(); http.expectOne(base + '/corretoras').flush([corretora]);
+    http.expectOne(base + '/carteira/corretoras').flush([]);
     expect(page.incerto()).toBe(false); expect(page.corretoras()).toHaveLength(1);
   });
   it('envia operação BR com corretora anteriormente USA', () => {
@@ -114,5 +115,43 @@ describe('Cadastro de corretoras por CNPJ', () => {
     page.corretoras.set([corretora]); page.solicitarRemocao(corretora); fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('compras, vendas e posições');
     expect(fixture.nativeElement.textContent).not.toContain('histórico e os saldos serão preservados');
+  });
+
+  it('calcula a participação por custo sem somar reais e dólares nem posições de outra instituição', () => {
+    const page = tela().componentInstance;
+    const outra = { ...corretora, id: 11, nome: 'Outra instituição' };
+    page.corretoras.set([corretora, outra]); page.carregarParticipacao();
+    http.expectOne(base + '/carteira/corretoras').flush([
+      { simbolo: 'PETR4', corretora, moeda: 'BRL', quantidade: 10, precoMedio: 10, custoTotal: 100 },
+      { simbolo: 'VALE3', corretora: outra, moeda: 'BRL', quantidade: 5, precoMedio: 60, custoTotal: 300 },
+      { simbolo: 'AAPL', corretora, moeda: 'USD', quantidade: 2, precoMedio: 100, custoTotal: 200 },
+      { simbolo: 'MSFT', corretora: outra, moeda: 'USD', quantidade: 1, precoMedio: 300, custoTotal: 300 },
+      { simbolo: 'ALHEIO', corretora: { ...outra, id: 999 }, moeda: 'BRL', quantidade: 1, precoMedio: 9000, custoTotal: 9000 },
+    ]);
+    expect(page.totaisInvestidos()).toEqual([{ moeda: 'BRL', valor: 400 }, { moeda: 'USD', valor: 500 }]);
+    expect(page.valoresCorretora(corretora.id)).toEqual([
+      { moeda: 'BRL', valor: 100, ativos: 1, percentual: 25 },
+      { moeda: 'USD', valor: 200, ativos: 1, percentual: 40 },
+    ]);
+  });
+
+  it('falha na leitura das posições não bloqueia cadastro nem consulta de CNPJ', () => {
+    const page = tela().componentInstance;
+    page.corretoras.set([{ ...corretora, id: 11, cnpj: null, legada: true }]);
+    page.carregarParticipacao();
+    http.expectOne(base + '/carteira/corretoras').flush({}, { status: 503, statusText: 'Unavailable' });
+    expect(page.erroParticipacao()).not.toBe(''); expect(page.carregada()).toBe(true);
+    consultar(page); page.salvar();
+    http.expectOne(base + '/corretoras').flush(corretora);
+    expect(page.corretoras()).toHaveLength(2); expect(page.enviando()).toBe(false);
+  });
+
+  it('descarta posições que chegam depois de a corretora ter sido excluída', () => {
+    const page = tela().componentInstance; page.corretoras.set([corretora]);
+    page.carregarParticipacao(); const leitura = http.expectOne(base + '/carteira/corretoras');
+    page.solicitarRemocao(corretora); page.confirmarRemocao();
+    http.expectOne(base + '/corretoras/10').flush(null, { status: 204, statusText: 'No Content' });
+    leitura.flush([{ simbolo: 'PETR4', corretora, moeda: 'BRL', quantidade: 10, precoMedio: 10, custoTotal: 100 }]);
+    expect(page.posicoes()).toEqual([]); expect(page.totaisInvestidos()).toEqual([]);
   });
 });

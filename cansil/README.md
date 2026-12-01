@@ -7,6 +7,7 @@ O Fundo Cansil permite cadastrar usuários e corretoras, registrar compras e ven
 ## Funcionalidades
 
 - Cadastro e login com JWT, Spring Security e senhas protegidas por BCrypt.
+- Controle de acesso por papéis e gerenciamento de usuários exclusivo para administradores.
 - Consulta e cadastro de corretoras por CNPJ com integração à BrasilAPI.
 - Registro de compras e vendas com validação de saldo e precisão decimal.
 - Cálculo de quantidade, preço médio e custo restante por ativo e por corretora.
@@ -52,6 +53,9 @@ Edite o `.env` e substitua as credenciais fictícias:
 | `POSTGRES_PASSWORD` | Senha privada do PostgreSQL no Compose |
 | `BRAPI_TOKEN` | Token válido para consultas de cotações |
 | `JWT_SECRET` | Segredo aleatório de pelo menos 32 bytes |
+| `JWT_EXPIRATION` | Duração do token no formato Spring, por exemplo `60m` |
+| `JWT_ISSUER` | Emissor esperado no token; padrão `fundo-cansil` |
+| `APP_ADMIN_PASSWORD` | Opcional; cria o administrador inicial no perfil `dev` |
 | `POSTGRES_VOLUME_NAME` | Volume externo que armazena o banco |
 | `CORS_ALLOWED_ORIGINS` | Origens autorizadas a acessar a API |
 
@@ -136,7 +140,10 @@ Cadastro e login são públicos. As demais rotas de investimentos exigem `Author
 | --- | --- | --- |
 | `POST` | `/api/auth/cadastro` | Criar conta |
 | `POST` | `/api/auth/login` | Autenticar e obter JWT |
-| `GET` | `/api/usuarios/me` | Consultar usuário autenticado |
+| `GET` | `/api/auth/me` | Consultar usuário autenticado e seu papel |
+| `GET`, `POST` | `/api/usuarios` | Listar e criar usuários; somente `ADMIN` |
+| `GET`, `PUT` | `/api/usuarios/{id}` | Consultar e alterar cadastro, papel e situação; somente `ADMIN` |
+| `PUT` | `/api/usuarios/{id}/senha` | Redefinir senha; somente `ADMIN` |
 | `GET`, `POST` | `/api/corretoras` | Listar e cadastrar corretoras |
 | `GET` | `/api/corretoras/cnpj/{cnpj}` | Consultar cadastro pelo CNPJ |
 | `DELETE` | `/api/corretoras/{id}` | Excluir corretora e suas transações |
@@ -158,7 +165,10 @@ Consulte os contratos e exemplos no [guia de integração REST](FRONTEND.md).
 - A moeda é derivada do mercado (`BR` → `BRL`; `USA` → `USD`), sem conversão cambial. A cobertura atual da integração principal é B3; selecionar um mercado não garante disponibilidade de dados.
 - Preço médio, custo e avaliação são informações gerenciais, sem apuração fiscal. As bases por corretora podem diferir da visão consolidada.
 - Cotações dependem da disponibilidade, das permissões e das cotas dos provedores.
-- O domínio legado de produtos e grupos permanece no backend. Suas rotas públicas exigem revisão antes de uma publicação na internet, junto à configuração de HTTPS, CORS e exposição das portas.
+- O domínio legado de produtos e grupos permanece no backend. Consultas exigem autenticação; criação, edição e exclusão exigem `ADMIN` por segurança de métodos.
+- A aba **Usuários** aparece somente para `ADMIN`. O cadastro público cria exclusivamente `USER`; ambos os papéis continuam operando apenas seus próprios dados financeiros.
+- O último administrador ativo não pode ser rebaixado nem desativado. Cadastre ou ative outro ADMIN primeiro; a regra é aplicada na interface e na API, inclusive em alterações simultâneas.
+- Usuários são desativados, não excluídos. A desativação impede novos logins; JWTs já emitidos podem continuar válidos até expirar. Antes de publicar na internet, configure HTTPS, limites de acesso e os controles operacionais descritos na documentação.
 
 ## Documentação técnica
 
@@ -172,6 +182,15 @@ Consulte os contratos e exemplos no [guia de integração REST](FRONTEND.md).
 - [Aula 10 — Variáveis de ambiente](docs/aulas/AULA-10-VARIAVEIS-DE-AMBIENTE.md)
 - [Aula 11 — Liquibase](docs/aulas/AULA-11-LIQUIBASE.md)
 - [Aula 12 — Docker e Docker Compose](docs/aulas/AULA-12-DOCKER-E-CONTAINERS.md)
+- [Aula 13 — Login e proteção da API com JWT](docs/aulas/AULA-13-LOGIN-JWT.md)
+- [Aula 14 — Controle de acesso baseado em papéis](docs/aulas/AULA-14-CONTROLE-ACESSO.md)
+- [Aula 15 — Testes, TDD e cobertura](docs/aulas/AULA-15-TESTES-E-COBERTURA.md)
+
+## Testes e cobertura
+
+Execute `.\mvnw.cmd --batch-mode clean verify`. O build exige pelo menos **95% de linhas e 95% de ramos** no backend Java, com JaCoCo e sem exclusões de produção. O relatório fica em `target/site/jacoco/index.html`; o resumo pode ser consultado com `.\scripts\resumir-cobertura.ps1`.
+
+A primeira entrega da Aula 15, em 15/11/2026, mediu 94,03% de linhas e 85,40% de ramos. A ampliação de 17/11/2026 atingiu **95,67% de linhas e 96,49% de ramos**, com 123 casos adicionais e piso obrigatório elevado para 95%. O build Docker confirmou 459 casos: 458 aprovados, zero falhas/erros e um PostgreSQL opcional não executado. Medições, cenários, evidências de TDD e mutação e instruções para ambiente OneDrive estão no guia da aula. Os testes Angular são executados separadamente e não entram nesses percentuais.
 
 ## Licença
 

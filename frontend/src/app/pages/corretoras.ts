@@ -1,18 +1,20 @@
 import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
 import { Api, ErroApi } from '../core/api';
-import { ConsultaCnpj, Corretora } from '../core/modelos';
+import { ConsultaCnpj, Corretora, PosicaoCorretora } from '../core/modelos';
 import { cnpjValido, normalizarCnpj } from '../core/cnpj';
 import { Sessao } from '../core/sessao';
 import { OperacaoEmEnvio } from '../core/operacao-em-envio';
+import { UiIcon } from '../shared/ui';
+import { iniciais } from '../shared/visual';
 
 @Component({
   selector: 'app-corretoras',
-  imports: [ReactiveFormsModule, RouterLink, DatePipe],
+  imports: [ReactiveFormsModule, RouterLink, DatePipe, DecimalPipe, UiIcon],
   templateUrl: './corretoras.html',
 })
 export class CorretorasPage implements OnInit {
@@ -22,6 +24,7 @@ export class CorretorasPage implements OnInit {
   private readonly sessao = inject(Sessao);
   private versaoConsulta = 0;
   private loginPendente = false;
+  private versaoParticipacao = 0;
   readonly enviando = inject(OperacaoEmEnvio).ativa;
   readonly carregando = signal(false);
   readonly consultando = signal(false);
@@ -31,6 +34,22 @@ export class CorretorasPage implements OnInit {
   readonly incerto = signal(false);
   readonly carregada = signal(false);
   readonly corretoras = signal<Corretora[]>([]);
+  readonly posicoes = signal<PosicaoCorretora[]>([]);
+  readonly carregandoParticipacao = signal(false);
+  readonly participacaoCarregada = signal(false);
+  readonly erroParticipacao = signal('');
+  readonly iniciais = iniciais;
+  readonly totaisInvestidos = computed(() => {
+    const ids = new Set(this.corretoras().map(c => c.id));
+    const totais = new Map<string, number>();
+    for (const p of this.posicoes()) {
+      const valor = Number(p.custoTotal);
+      if (!ids.has(p.corretora.id) || !(Number(p.quantidade) > 0) || !Number.isFinite(valor) || valor < 0) continue;
+      const moeda = p.moeda || 'BRL';
+      totais.set(moeda, (totais.get(moeda) ?? 0) + valor);
+    }
+    return [...totais].sort(([a], [b]) => a.localeCompare(b)).map(([moeda, valor]) => ({ moeda, valor }));
+  });
   readonly corretorasAtivas = computed(() => this.corretoras().filter(c => c.ativa && !c.legada && !c.removida).length);
   readonly consulta = signal<ConsultaCnpj | null>(null);
   readonly legada = signal<Corretora | null>(null);
@@ -48,10 +67,50 @@ export class CorretorasPage implements OnInit {
     if (this.carregando() || this.enviando()) return;
     this.carregando.set(true); this.erroLista.set('');
     this.api.corretoras().pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.carregando.set(false))).subscribe({
-      next: lista => { this.corretoras.set(lista); this.carregada.set(true); this.incerto.set(false); this.removendo.set(null); },
+      next: lista => {
+        this.corretoras.set(lista); this.carregada.set(true); this.incerto.set(false); this.removendo.set(null);
+        this.carregarParticipacao();
+      },
       error: (e: ErroApi) => { this.erroLista.set(e.message); this.autenticacao(e); },
     });
   }
+  carregarParticipacao() {
+    const versao = ++this.versaoParticipacao;
+    this.erroParticipacao.set('');
+    if (!this.corretoras().length) {
+      this.posicoes.set([]); this.participacaoCarregada.set(true); this.carregandoParticipacao.set(false);
+      return;
+    }
+    this.carregandoParticipacao.set(true);
+    this.api.carteiraPorCorretora().pipe(takeUntilDestroyed(this.destroyRef), finalize(() => {
+      if (versao === this.versaoParticipacao) this.carregandoParticipacao.set(false);
+    })).subscribe({
+      next: lista => {
+        if (versao !== this.versaoParticipacao) return;
+        const ids = new Set(this.corretoras().map(c => c.id));
+        this.posicoes.set(lista.filter(p => ids.has(p.corretora.id))); this.participacaoCarregada.set(true);
+      },
+      error: (e: ErroApi) => {
+        if (versao !== this.versaoParticipacao) return;
+        this.erroParticipacao.set('Não foi possível atualizar os valores investidos.'); this.autenticacao(e);
+      },
+    });
+  }
+  valoresCorretora(id: number) {
+    const grupos = new Map<string, { valor: number; ativos: Set<string> }>();
+    for (const p of this.posicoes()) {
+      const valor = Number(p.custoTotal);
+      if (p.corretora.id !== id || !(Number(p.quantidade) > 0) || !Number.isFinite(valor) || valor < 0) continue;
+      const moeda = p.moeda || 'BRL';
+      const grupo = grupos.get(moeda) ?? { valor: 0, ativos: new Set<string>() };
+      grupo.valor += valor; grupo.ativos.add(p.simbolo); grupos.set(moeda, grupo);
+    }
+    return [...grupos].sort(([a], [b]) => a.localeCompare(b)).map(([moeda, grupo]) => {
+      const total = this.totaisInvestidos().find(t => t.moeda === moeda)?.valor ?? 0;
+      return { moeda, valor: grupo.valor, ativos: grupo.ativos.size, percentual: total > 0 ? Math.min(100, grupo.valor / total * 100) : 0 };
+    });
+  }
+  corCorretora(id: number) { return ['#78a7d5', '#ac99ce', '#72bcb2', '#d6b36c'][Math.abs(id - 1) % 4]; }
   consultar() {
     this.form.controls.cnpj.markAsTouched();
     if (this.form.controls.cnpj.invalid || this.enviando() || this.consultando()) return;
@@ -113,6 +172,7 @@ export class CorretorasPage implements OnInit {
     })).subscribe({
       next: () => {
         this.corretoras.update(lista => lista.filter(c => c.id !== corretora.id));
+        this.posicoes.update(lista => lista.filter(p => p.corretora.id !== corretora.id));
         if (this.legada()?.id === corretora.id) { this.legada.set(null); this.form.reset({ cnpj: '' }); }
         this.removendo.set(null);
         this.sucesso.set('Corretora e operações relacionadas excluídas.');

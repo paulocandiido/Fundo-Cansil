@@ -1,0 +1,70 @@
+/* Cotações: observações reais da conta, sem séries de mercado inventadas. */
+.quotes-workspace .quotes-heading { align-items: center; gap: 24px; margin-bottom: 22px; }
+.quotes-workspace .quote-search { display: flex; align-items: center; gap: 10px; width: min(460px, 48%); }
+.quotes-workspace .quote-search-field { position: relative; flex: 1; min-width: 0; }
+.quotes-workspace .quote-search-field > fc-icon { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--muted); pointer-events: none; }
+.quotes-workspace .quote-search-field input { padding-left: 40px; }
+.quotes-workspace .quote-search .button { white-space: nowrap; }
+.quotes-workspace .recent-quotes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; margin-bottom: 18px; }
+.quotes-workspace .recent-quote { display: flex; align-items: center; gap: 11px; min-height: 83px; padding: 15px; color: var(--text); border: 1px solid var(--border); border-radius: 10px; background: var(--surface); text-align: left; cursor: pointer; min-width: 0; font: inherit; }
+.quotes-workspace .recent-quote.selected { border-color: var(--blue); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--blue) 20%, transparent); }
+.quotes-workspace .recent-quote:hover { background: var(--surface-raised); }
+.quotes-workspace .recent-quote-identity { display: grid; gap: 5px; min-width: 0; }
+.quotes-workspace .recent-quote-identity strong { font-size: .83rem; }
+.quotes-workspace .recent-quote-identity span { color: var(--muted); font-size: .64rem; white-space: nowrap; }
+.quotes-workspace .recent-quote-value { display: grid; gap: 5px; margin-left: auto; text-align: right; font-variant-numeric: tabular-nums; }
+.quotes-workspace .recent-quote-value strong { font-size: .85rem; white-space: nowrap; }
+.quotes-workspace .recent-quote-value small { font-size: .62rem; white-space: nowrap; }
+.quotes-workspace .recent-sparkline { width: 62px; height: 28px; flex: 0 0 62px; overflow: visible; }
+.quotes-workspace .quote-analysis-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(275px, 30%); gap: 18px; align-items: stretch; margin-bottom: 18px; }
+.quotes-workspace .quote-analysis { min-width: 0; }
+.quotes-workspace .quote-analysis-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 22px; padding: 21px 22px; border-bottom: 1px solid var(--border); }
+.quotes-workspace .quote-asset-identity { display: flex; align-items: center; gap: 13px; min-width: 0; }
+.quotes-workspace .quote-asset-identity h2 { font-size: 1.48rem; letter-spacing: -.03em; margin: 0 0 5px; }
+.quotes-workspace .quote-asset-identity p { margin: 0; color: var(--muted); font-size: .75rem; line-height: 1.65; }
+.quotes-workspace .market-label { display: inline-block; padding: 1px 6px; border: 1px solid var(--border); border-radius: 4px; color: var(--muted); font-size: .64rem; margin-left: 6px; }
+.quotes-workspace .quote-current-price { display: grid; gap: 5px; font-variant-numeric: tabular-nums; }
+.quotes-workspace .quote-current-price > strong { font-size: 1.8rem; letter-spacing: -.045em; line-height: 1.15; }
+.quotes-workspace .quote-current-price > small { color: var(--muted); font-size: .69rem; }
+.quotes-workspace .quote-chart-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; padding: 18px 22px 8px; }
+.quotes-workspace .quote-chart-toolbar h3 { font-size: .87rem; margin: 0; }
+.quotes-workspace .quote-chart-toolbar p { color: var(--muted); font-size: .7rem; margin: 6px 0 0; }
+.quotes-workspace .quote-periods { display: inline-flex; align-items: center; gap: 3px; padding: 3px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface-raised); }
+.quotes-workspace .quote-periods button { background: transparent; color: var(--muted); border: 1px solid transparent; border-radius: 5px; padding: 6px 9px; font: inherit; font-size: .7rem; white-space: nowrap; cursor: pointer; }
+.quotes-workspace .quote-periods button.selected { border-color: color-mix(in srgb, var(--blue) 75%, transparent); background: color-mix(in srgb, var(--blue) 18%, var(--surface)); color: var(--text); }
+.quotes-workspace .quote-analysis > fc-series-chart { padding: 10px 12px; }
+.quotes-workspace .quote-comparison { display: flex; align-items: baseline; flex-wrap: wrap; gap: 7px 12px; padding: 0 22px 20px; font-variant-numeric: tabular-nums; }
+.quotes-workspace .quote-comparison strong { font-size: .85rem; }
+.quotes-workspace .quote-comparison strong span { font-size: .78rem; }
+.quotes-workspace .quote-comparison small { color: var(--muted); font-size: .7rem; }
+.quotes-workspace .single-observation { margin: 0; padding: 0 22px 18px; color: var(--muted); font-size: .72rem; line-height: 1.6; }
+.quotes-workspace .quote-chart-loading { min-height: 250px; display: grid; place-items: center; padding: 24px; color: var(--muted); font-size: .85rem; }
+.quotes-workspace .quote-start { min-height: 450px; gap: 12px; }
+.quotes-workspace .quote-start > fc-icon { width: 36px; height: 36px; color: var(--blue); margin-bottom: 5px; }
+.quotes-workspace .quote-start h2 { font-size: 1.25rem; }
+.quotes-workspace .quote-start p { max-width: 360px; margin-inline: auto; }
+.quotes-workspace .search-example { margin-top: 10px; font-size: .78rem; color: var(--text); letter-spacing: .045em; }
+.quotes-workspace .search-example span { color: var(--muted); margin-inline: 9px; }
+.quotes-workspace .quote-side-panels { display: grid; align-content: start; gap: 16px; min-width: 0; }
+.quotes-workspace .asset-facts, .quotes-workspace .quote-position { padding: 0 17px 17px; }
+.quotes-workspace .quote-side-panels .panel-heading { padding: 19px 0 15px; border-bottom: 0; }
+.quotes-workspace .quote-side-panels .panel-heading h2 { font-size: 1rem; }
+.quotes-workspace .quote-side-panels dl { margin: 0 0 16px; }
+.quotes-workspace .quote-side-panels dl > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: .75rem; }
+.quotes-workspace .quote-side-panels dt { color: var(--muted); }
+.quotes-workspace .quote-side-panels dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.quotes-workspace .quote-side-panels .button { justify-content: center; gap: 8px; font-size: .8rem; }
+.quotes-workspace .facts-placeholder { color: var(--muted); font-size: .8rem; margin: 0 0 16px; line-height: 1.7; }
+.quotes-workspace .position-quantity { display: block; margin: 1px 0 7px; font-size: 1.06rem; font-variant-numeric: tabular-nums; }
+.quotes-workspace .text-action { display: inline-flex; align-items: center; justify-content: end; width: 100%; gap: 8px; color: var(--blue); font-size: .76rem; text-decoration: none; }
+.quotes-workspace .quote-consultations .panel-heading { align-items: center; flex-wrap: wrap; gap: 12px; }
+.quotes-workspace .quote-consultations .panel-heading p { margin: 5px 0 0; font-size: .72rem; }
+.quotes-workspace .quote-consultations table { min-width: 650px; }
+.quotes-workspace .quote-consultations th, .quotes-workspace .quote-consultations td { padding: 14px 20px; font-size: .8rem; }
+.quotes-workspace .consultation-asset { display: inline-flex; align-items: center; gap: 12px; }
+.quotes-workspace .quote-consultations .notice { margin: 12px 20px; }
+.quotes-workspace .quote-side-panels .notice { font-size: .76rem; }
+@media (max-width: 1400px) { .quotes-workspace .recent-sparkline { display: none; } .quotes-workspace .recent-quote { padding: 13px; gap: 8px; } }
+@media (max-width: 1150px) { .quotes-workspace .quotes-heading { align-items: flex-start; flex-direction: column; gap: 16px; } .quotes-workspace .quote-search { width: min(560px, 100%); } .quotes-workspace .quote-analysis-layout { grid-template-columns: minmax(0, 1fr); } .quotes-workspace .quote-side-panels { grid-template-columns: 1fr 1fr; } .quotes-workspace .quote-start { min-height: 300px; } }
+@media (max-width: 760px) { .quotes-workspace .recent-quotes { grid-template-columns: minmax(0, 1fr); } .quotes-workspace .recent-sparkline { display: block; } .quotes-workspace .recent-quote { min-height: 73px; } }
+@media (max-width: 540px) { .quotes-workspace .quote-side-panels { grid-template-columns: minmax(0, 1fr); } .quotes-workspace .quote-search { gap: 8px; } .quotes-workspace .quote-search .button { font-size: .72rem; padding-inline: 11px; } .quotes-workspace .quote-analysis-heading { padding: 17px; gap: 15px; } .quotes-workspace .quote-chart-toolbar { padding-inline: 17px; } .quotes-workspace .quote-current-price strong { font-size: 1.5rem; } .quotes-workspace .quote-start { min-height: 290px; padding: 25px 18px; } .quotes-workspace .quote-consultations th, .quotes-workspace .quote-consultations td { padding: 13px; } }

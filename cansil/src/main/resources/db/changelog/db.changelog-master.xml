@@ -12,4 +12,6 @@
     <include file="db/changelog/changes/004-adicionar-corretoras.xml"/>
     <include file="db/changelog/changes/005-cadastro-corretoras-cnpj.xml"/>
     <include file="db/changelog/changes/006-corretoras-sem-restricao.xml"/>
+    <include file="changes/007-seguranca-jwt.xml" relativeToChangelogFile="true"/>
+    <include file="changes/008-proteger-ultimo-administrador.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>

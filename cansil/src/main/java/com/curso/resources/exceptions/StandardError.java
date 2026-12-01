@@ -11,6 +11,7 @@ public class StandardError implements Serializable {
     private String error;
     private String message;
     private String path;
+    private String code;
 
     public StandardError() {
         super();
@@ -64,4 +65,9 @@ public class StandardError implements Serializable {
     public void setPath(String path) {
         this.path = path;
     }
+
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public String getCode() { return code; }
+
+    public void setCode(String code) { this.code = code; }
 }

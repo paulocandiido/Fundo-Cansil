@@ -44,7 +44,12 @@ services:
       HGFINANCE_ENABLED: ${HGFINANCE_ENABLED:-false}
       HGFINANCE_TOKEN: ${HGFINANCE_TOKEN:-}
       JWT_SECRET: ${JWT_SECRET}
-      JWT_EXPIRATION_SECONDS: ${JWT_EXPIRATION_SECONDS:-3600}
+      JWT_EXPIRATION: ${JWT_EXPIRATION:-60m}
+      JWT_ISSUER: ${JWT_ISSUER:-fundo-cansil}
+      APP_ADMIN_NAME: ${APP_ADMIN_NAME:-Administrador}
+      APP_ADMIN_EMAIL: ${APP_ADMIN_EMAIL:-admin@fundocansil.local}
+      APP_ADMIN_CPF: ${APP_ADMIN_CPF:-00000000000}
+      APP_ADMIN_PASSWORD: ${APP_ADMIN_PASSWORD:-}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:4200,http://localhost:5173,http://127.0.0.1:3000,http://127.0.0.1:4200,http://127.0.0.1:5173}
     ports:
       - "${APP_PORT:-8080}:8080"

@@ -1,3 +1,7 @@
 @import url('./theme.css');
 @import url('./operacoes.css');
+@import url('./cotacoes.css');
 @import url('./carteira.css');
+@import url('./corretoras.css');
+@import url('./usuarios.css');
+@import url('./auth.css');

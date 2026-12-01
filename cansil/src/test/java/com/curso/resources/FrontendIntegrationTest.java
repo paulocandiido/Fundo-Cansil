@@ -33,15 +33,15 @@ class FrontendIntegrationTest {
     }
 
     @Test void semTokenRecebeJson401LegivelPeloFront() throws Exception {
-        mvc.perform(get("/api/usuarios/me").header("Origin", ORIGIN))
+        mvc.perform(get("/api/auth/me").header("Origin", ORIGIN))
             .andExpect(status().isUnauthorized()).andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
             .andExpect(header().string("Access-Control-Allow-Origin", ORIGIN))
             .andExpect(jsonPath("$.status").value(401)).andExpect(jsonPath("$.message").value("Não autenticado"))
-            .andExpect(jsonPath("$.path").value("/api/usuarios/me")).andExpect(jsonPath("$.timeStamp").isNumber());
+            .andExpect(jsonPath("$.path").value("/api/auth/me")).andExpect(jsonPath("$.timeStamp").isNumber());
     }
 
     @Test void tokenInvalidoTambemRecebeJson401() throws Exception {
-        mvc.perform(get("/api/usuarios/me").header("Authorization", "Bearer invalido"))
+        mvc.perform(get("/api/auth/me").header("Authorization", "Bearer invalido"))
             .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.status").value(401));
     }
 
@@ -53,7 +53,7 @@ class FrontendIntegrationTest {
             {"email":"front-integration@example.invalid","senha":"teste-local-123"}
             """)).andExpect(status().isOk()).andReturn();
         var token = json.readTree(login.getResponse().getContentAsString()).get("token").asText();
-        mvc.perform(get("/api/usuarios/me").param("usuarioId", "99999")
+        mvc.perform(get("/api/auth/me").param("usuarioId", "99999")
                 .header("Origin", ORIGIN).header("Authorization", "Bearer " + token))
             .andExpect(status().isOk()).andExpect(header().string("Access-Control-Allow-Origin", ORIGIN))
             .andExpect(jsonPath("$.nome").value("Front Teste"))

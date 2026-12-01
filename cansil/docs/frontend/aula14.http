@@ -1,0 +1,41 @@
+# Exemplos didáticos. Não versione credenciais reais.
+@baseUrl = http://localhost:8080
+@tokenAdmin = SUBSTITUA_PELO_TOKEN_ADMIN
+@tokenUser = SUBSTITUA_PELO_TOKEN_USER
+@usuarioId = SUBSTITUA_PELO_ID
+
+### ADMIN lista usuários; resposta sem CPF, senha ou hash
+GET {{baseUrl}}/api/usuarios
+Authorization: Bearer {{tokenAdmin}}
+
+### ADMIN cria conta; grava no banco ao executar
+POST {{baseUrl}}/api/usuarios
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{"nome":"Aluno de teste","email":"aluno-aula14@example.invalid","cpf":"91919191919","senha":"senha-falsa-de-teste","papel":"USER"}
+
+### ADMIN altera cadastro e situação sem trocar senha
+PUT {{baseUrl}}/api/usuarios/{{usuarioId}}
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{"nome":"Aluno de teste","email":"aluno-aula14@example.invalid","papel":"USER","ativo":false}
+
+### ADMIN redefine senha; resposta 204
+PUT {{baseUrl}}/api/usuarios/{{usuarioId}}/senha
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{"senha":"outra-senha-falsa-de-teste"}
+
+### USER recebe 403 na administração
+GET {{baseUrl}}/api/usuarios
+Authorization: Bearer {{tokenUser}}
+
+### USER continua consultando produtos
+GET {{baseUrl}}/api/produto
+Authorization: Bearer {{tokenUser}}
+
+### Sem token: 401
+GET {{baseUrl}}/api/usuarios

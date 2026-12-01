@@ -1,0 +1,65 @@
+<section class="workspace quotes-workspace">
+  <header class="workspace-heading quotes-heading">
+    <div><h1>Cotações</h1><p class="muted">Seus ativos, com mais perspectiva.</p></div>
+    <form class="quote-search" [formGroup]="form" (ngSubmit)="buscar()" novalidate [attr.aria-busy]="buscando()">
+      <div class="quote-search-field"><label class="sr-only" for="simbolo-busca">Código do ativo</label><fc-icon name="search" /><input id="simbolo-busca" formControlName="simbolo" placeholder="Ex.: PETR4 ou AAPL" maxlength="20" autocapitalize="characters" [readonly]="buscando()" [attr.aria-invalid]="form.controls.simbolo.touched && form.invalid" aria-describedby="busca-ajuda"></div>
+      <button class="button button-primary" type="submit" [disabled]="buscando()">{{ buscando() ? 'Buscando…' : 'Buscar cotação' }}</button>
+    </form>
+  </header>
+  <p id="busca-ajuda" class="sr-only">Digite o código do ativo, como PETR4 ou AAPL.</p>
+  @if (form.controls.simbolo.touched && form.invalid) { <p class="field-error" role="alert">Informe um código válido.</p> }
+  @if (erro()) { <p class="notice error" role="alert">{{ erro() }}</p> }
+  @if (buscando()) { <p role="status" class="notice">Buscando cotação…</p> }
+
+  @if (recentes().length) {
+    <section class="recent-quotes" aria-label="Últimas consultas por ativo">
+      @for (item of recentes(); track item.simbolo + (item.moeda || 'BRL')) {
+        <button class="recent-quote" type="button" [class.selected]="selecionada(item)" [attr.aria-pressed]="selecionada(item)" [disabled]="buscando()" (click)="escolherConsulta(item)">
+          <fc-asset [simbolo]="item.simbolo" /><div class="recent-quote-identity"><strong>{{ item.simbolo }}</strong><span>{{ item.moeda || 'BRL' }} · consulta salva</span></div><div class="recent-quote-value"><strong>{{ rotuloMoeda(item.moeda || 'BRL') }} {{ item.valor | number:'1.2-6' }}</strong>@if (variacaoRecente(item); as variacao) { <small [class.positive]="variacao.percentual > 0" [class.negative]="variacao.percentual < 0">{{ variacao.percentual > 0 ? '+' : '' }}{{ variacao.percentual | number:'1.2-2' }}% entre consultas</small> }</div>
+          @if (miniCurva(item); as curva) { <svg viewBox="0 0 100 28" class="recent-sparkline" aria-hidden="true"><path [attr.d]="curva" fill="none" [attr.stroke]="cor(item.simbolo)" stroke-width="2" stroke-linejoin="round" /></svg> }
+        </button>
+      }
+    </section>
+  }
+
+  <div class="quote-analysis-layout">
+    <section class="portfolio-panel quote-analysis" aria-labelledby="titulo-analise-cotacao">
+      @if (referencia(); as cotacao) {
+        <div class="quote-analysis-heading">
+          <div class="quote-asset-identity"><fc-asset [simbolo]="cotacao.simbolo" /><div><h2 id="titulo-analise-cotacao">{{ cotacao.simbolo }}</h2><p>{{ cotacao.nome || cotacao.simbolo }} <span class="market-label">{{ cotacao.bolsa || 'Bolsa não informada' }}</span></p></div></div>
+          <div class="quote-current-price" role="status"><strong>{{ rotuloMoeda(cotacao.moeda || 'BRL') }} {{ cotacao.preco | number:'1.2-6' }}</strong><small>{{ resultado() ? 'Cotação consultada' : 'Última consulta salva' }}</small></div>
+        </div>
+        <div class="quote-chart-toolbar"><div><h3>Histórico das suas consultas</h3><p>Cada ponto representa uma consulta salva.</p></div><div class="quote-periods" role="group" aria-label="Período das consultas"><button type="button" [class.selected]="periodo() === 'todas'" [attr.aria-pressed]="periodo() === 'todas'" (click)="periodo.set('todas')">Todas</button><button type="button" [class.selected]="periodo() === '7d'" [attr.aria-pressed]="periodo() === '7d'" (click)="periodo.set('7d')">7 dias</button><button type="button" [class.selected]="periodo() === '30d'" [attr.aria-pressed]="periodo() === '30d'" (click)="periodo.set('30d')">30 dias</button></div></div>
+        @if (carregando()) { <div class="quote-chart-loading" role="status">Carregando as consultas salvas…</div> }
+        @else { <fc-series-chart [pontos]="pontos()" [moeda]="cotacao.moeda || 'BRL'" [cor]="cor(cotacao.simbolo)" [titulo]="'Consultas de ' + cotacao.simbolo" [vazio]="periodo() === 'todas' ? 'As próximas consultas deste ativo aparecerão aqui.' : 'Nenhuma consulta salva neste período.'" /> }
+        @if (comparacao(); as variacao) { <div class="quote-comparison"><strong [class.positive]="variacao.percentual > 0" [class.negative]="variacao.percentual < 0">{{ variacao.absoluta > 0 ? '+' : '' }}{{ rotuloMoeda(cotacao.moeda || 'BRL') }} {{ variacao.absoluta | number:'1.2-6' }} <span>({{ variacao.percentual > 0 ? '+' : '' }}{{ variacao.percentual | number:'1.2-2' }}%)</span></strong><small>Desde a consulta anterior</small></div> }
+        @if (pontos().length === 1) { <p class="single-observation">Uma consulta registrada. Consulte novamente para acompanhar a evolução.</p> }
+      } @else {
+        <div class="empty-state quote-start"><fc-icon name="chart" /><h2 id="titulo-analise-cotacao">Encontre seu próximo movimento</h2><p>Busque um ativo para consultar seu preço e acompanhar as consultas salvas.</p><span class="search-example">PETR4 <span>·</span> VALE3 <span>·</span> AAPL</span></div>
+      }
+    </section>
+
+    <aside class="quote-side-panels" aria-label="Informações do ativo">
+      <section class="portfolio-panel asset-facts"><div class="panel-heading"><h2>Sobre o ativo</h2></div>
+        @if (referencia(); as cotacao) { <dl><div><dt>Ativo</dt><dd>{{ cotacao.simbolo }}</dd></div><div><dt>Bolsa</dt><dd>{{ cotacao.bolsa || 'Bolsa não informada' }}</dd></div><div><dt>Moeda</dt><dd>{{ rotuloMoeda(cotacao.moeda || 'BRL') }}</dd></div><div><dt>Fonte</dt><dd>{{ cotacao.fonte }}</dd></div>@if (consultadaEm()) { <div><dt>Consulta salva</dt><dd>{{ consultadaEm() }}</dd></div> }</dl><a class="button button-primary full" routerLink="/operacoes" [queryParams]="{simbolo: cotacao.simbolo, tipo: 'COMPRA', mercado: cotacao.moeda === 'USD' ? 'USA' : 'BR'}"><fc-icon name="plus" />Registrar operação</a> }
+        @else { <p class="facts-placeholder">As informações da cotação aparecerão após sua consulta.</p> }
+      </section>
+      <section class="portfolio-panel quote-position"><div class="panel-heading"><h2>Na sua carteira</h2></div>
+        @if (carregandoPosicao()) { <p class="facts-placeholder" role="status">Consultando sua posição…</p> }
+        @else if (erroPosicao()) { <p class="notice error" role="alert">{{ erroPosicao() }}</p> }
+        @else if (posicao(); as posicao) { <strong class="position-quantity">{{ posicao.quantidade | number:'1.0-6' }} cotas</strong><dl><div><dt>Preço médio</dt><dd>{{ rotuloMoeda(posicao.moeda || 'BRL') }} {{ posicao.precoMedio | number:'1.2-6' }}</dd></div><div><dt>Valor investido</dt><dd>{{ rotuloMoeda(posicao.moeda || 'BRL') }} {{ posicao.custoTotal | number:'1.2-2' }}</dd></div><div><dt>À cotação exibida</dt><dd>{{ rotuloMoeda(posicao.moeda || 'BRL') }} {{ valorPosicao() | number:'1.2-2' }}</dd></div><div><dt>Resultado</dt><dd [class.positive]="(resultadoPosicao() ?? 0) > 0" [class.negative]="(resultadoPosicao() ?? 0) < 0">{{ (resultadoPosicao() ?? 0) > 0 ? '+' : '' }}{{ rotuloMoeda(posicao.moeda || 'BRL') }} {{ resultadoPosicao() | number:'1.2-2' }}</dd></div></dl> }
+        @else { <p class="facts-placeholder">{{ posicaoCarregada() ? 'Você não possui uma posição aberta neste ativo e moeda.' : 'Consulte o ativo para conferir sua posição.' }}</p> }
+        <a routerLink="/carteira" class="text-action">Ver minha carteira <fc-icon name="arrow-right" /></a>
+      </section>
+    </aside>
+  </div>
+
+  <section class="portfolio-panel quote-consultations" aria-labelledby="historico-consultas"><div class="panel-heading"><div><h2 id="historico-consultas">Histórico de consultas</h2><p class="muted">{{ historico().length }} registros desta conta</p></div><button class="button button-quiet" type="button" [disabled]="carregando() || buscando()" (click)="carregarHistorico()"><fc-icon name="refresh" />{{ carregando() ? 'Atualizando…' : 'Atualizar histórico' }}</button></div>
+    @if (erroHistorico()) { <p class="notice error" role="alert">{{ erroHistorico() }} Os registros exibidos podem estar desatualizados.</p> }
+    @if (carregando() && !carregado()) { <div class="empty-state" role="status">Carregando histórico…</div> }
+    @else if (!carregado() && erroHistorico()) { <div class="empty-state">Histórico indisponível.</div> }
+    @else if (historico().length === 0) { <div class="empty-state"><h3>Nenhuma consulta salva</h3><p>Busque a cotação de um ativo para começar.</p></div> }
+    @else { <div class="table-scroll" tabindex="0" aria-label="Histórico de cotações"><table><caption class="sr-only">Cotações consultadas, mais recentes primeiro</caption><thead><tr><th>Data e hora</th><th>Ativo</th><th class="numeric">Preço / moeda</th><th>Fonte</th></tr></thead><tbody>@for (item of historico(); track item.id) { <tr><td>{{ item.consultadoEm | dataLocal }}</td><th scope="row"><span class="consultation-asset"><fc-asset [simbolo]="item.simbolo" />{{ item.simbolo }}</span></th><td class="numeric">{{ rotuloMoeda(item.moeda || 'BRL') }} {{ item.valor | number:'1.2-6' }}</td><td>{{ item.fonte }}</td></tr> }</tbody></table></div> }
+  </section>
+</section>
+

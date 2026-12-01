@@ -11,6 +11,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import com.curso.cotacao.CotacaoIndisponivelException;
 import com.curso.services.exceptions.*;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 
 @ControllerAdvice
@@ -24,8 +25,19 @@ public class ResourceExceptionHandler {
     @ExceptionHandler(MethodArgumentNotValidException.class) public ResponseEntity<StandardError> validacao(MethodArgumentNotValidException ex,HttpServletRequest r){return erro(HttpStatus.BAD_REQUEST,"Validation error",new IllegalArgumentException("Dados de entrada inválidos"),r);}
     @ExceptionHandler(IllegalArgumentException.class) public ResponseEntity<StandardError> argumento(IllegalArgumentException ex,HttpServletRequest r){return erro(HttpStatus.BAD_REQUEST,"Bad Request",ex,r);}
     @ExceptionHandler(ConflitoException.class) public ResponseEntity<StandardError> conflito(ConflitoException ex,HttpServletRequest r){return erro(HttpStatus.CONFLICT,"Conflict",ex,r);}
+    @ExceptionHandler(UltimoAdministradorException.class)
+    public ResponseEntity<StandardError> ultimoAdministrador(UltimoAdministradorException ex, HttpServletRequest request) {
+        StandardError corpo = new StandardError(System.currentTimeMillis(), HttpStatus.CONFLICT.value(),
+                "Conflict", ex.getMessage(), request.getRequestURI());
+        corpo.setCode(UltimoAdministradorException.CODIGO);
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(corpo);
+    }
     @ExceptionHandler(RegraNegocioException.class) public ResponseEntity<StandardError> regra(RegraNegocioException ex,HttpServletRequest r){return erro(HttpStatus.UNPROCESSABLE_ENTITY,"Business rule",ex,r);}
     @ExceptionHandler(BadCredentialsException.class) public ResponseEntity<StandardError> credenciais(BadCredentialsException ex,HttpServletRequest r){return erro(HttpStatus.UNAUTHORIZED,"Unauthorized",ex,r);}
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<StandardError> acessoNegado(AccessDeniedException ex, HttpServletRequest request) {
+        return erro(HttpStatus.FORBIDDEN, "Forbidden", new IllegalArgumentException("Acesso negado"), request);
+    }
     @ExceptionHandler(CotacaoIndisponivelException.class) public ResponseEntity<StandardError> cotacao(CotacaoIndisponivelException ex,HttpServletRequest r){return erro(HttpStatus.SERVICE_UNAVAILABLE,"Quote unavailable",ex,r);}
     @ExceptionHandler(CatalogoIndisponivelException.class) public ResponseEntity<StandardError> catalogo(CatalogoIndisponivelException ex,HttpServletRequest r){return erro(HttpStatus.SERVICE_UNAVAILABLE,"Asset catalog unavailable",ex,r);}
     @ExceptionHandler(CadastroIndisponivelException.class) public ResponseEntity<StandardError> cadastro(CadastroIndisponivelException ex,HttpServletRequest r){return erro(HttpStatus.SERVICE_UNAVAILABLE,"Company registry unavailable",ex,r);}

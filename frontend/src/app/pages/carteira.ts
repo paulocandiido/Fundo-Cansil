@@ -6,6 +6,11 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Api, ErroApi } from '../core/api';
 import { Avaliacao, Posicao, TipoTransacao, Transacao } from '../core/modelos';
 import { DataLocalPipe } from '../core/operacao-validadores';
+import { UiIcon, AssetBadge } from '../shared/ui';
+import { SeriesChart } from '../shared/chart';
+import { CompositionChart } from '../shared/composition';
+import { corAtivo } from '../shared/visual';
+import { evolucaoCusto } from './carteira-dados';
 
 type FiltroTipo = 'TODAS' | TipoTransacao;
 
@@ -25,7 +30,7 @@ interface ResumoMoeda {
 
 @Component({
   selector: 'app-carteira',
-  imports: [DatePipe, DecimalPipe, DataLocalPipe, RouterLink],
+  imports: [DatePipe, DecimalPipe, DataLocalPipe, RouterLink, UiIcon, AssetBadge, SeriesChart, CompositionChart],
   templateUrl: './carteira.html',
 })
 export class CarteiraPage implements OnInit {
@@ -48,6 +53,9 @@ export class CarteiraPage implements OnInit {
   readonly identificador = signal('');
   readonly mensagemConsulta = signal('');
   readonly operacaoConsultada = signal<LinhaExtrato | null>(null);
+  readonly moedaSelecionada = signal('');
+  readonly periodo = signal<'TUDO' | '1M' | '3M' | '1A'>('TUDO');
+  readonly corAtivo = corAtivo;
 
   readonly totalAcoes = computed(() => this.posicoes().reduce((total, posicao) => total + Number(posicao.quantidade), 0));
   readonly ativosHistorico = computed(() => [...new Set(this.transacoes().map(item => item.simbolo))].sort());
@@ -65,12 +73,44 @@ export class CarteiraPage implements OnInit {
       const quantidade = posicoes.reduce((total, item) => total + Number(item.quantidade), 0);
       // Média ponderada: soma(qtd atual × preço médio do ativo) ÷ soma(qtd atual).
       const custoTotal = posicoes.reduce((total, item) => total + Number(item.custoTotal), 0);
-      const todasCotadas = posicoes.every(item => this.cotacoes().has(item.simbolo));
+      const todasCotadas = posicoes.every(item => this.cotacaoAtual(item) !== null);
       const valorAtual = todasCotadas
-        ? posicoes.reduce((total, item) => total + Number(item.quantidade) * this.cotacoes().get(item.simbolo)!.cotacaoAtual, 0)
+        ? posicoes.reduce((total, item) => total + Number(item.quantidade) * this.cotacaoAtual(item)!, 0)
         : null;
       return { moeda, precoMedio: quantidade > 0 ? custoTotal / quantidade : 0, custoTotal, valorAtual };
     });
+  });
+  readonly moedasDisponiveis = computed(() => [...new Set([
+    ...this.posicoes().map(p => this.moeda(p)),
+    ...this.transacoes().map(t => t.moeda ?? 'BRL'),
+  ])].sort());
+  readonly moedaAtual = computed(() => {
+    if (this.moedasDisponiveis().includes(this.moedaSelecionada())) return this.moedaSelecionada();
+    const moedasComPosicao = [...new Set(this.posicoes().map(p => this.moeda(p)))].sort();
+    return moedasComPosicao[0] ?? this.moedasDisponiveis()[0] ?? 'BRL';
+  });
+  readonly posicoesAtuais = computed(() => this.posicoes().filter(p => this.moeda(p) === this.moedaAtual()));
+  readonly resumoAtual = computed<ResumoMoeda>(() => this.resumos().find(r => r.moeda === this.moedaAtual())
+    ?? { moeda: this.moedaAtual(), precoMedio: 0, custoTotal: 0, valorAtual: null });
+  readonly quantidadeAtual = computed(() => this.posicoesAtuais().reduce((total, p) => total + Number(p.quantidade), 0));
+  readonly resultadoAtual = computed(() => {
+    const resumo = this.resumoAtual();
+    return resumo.valorAtual === null ? null : resumo.valorAtual - resumo.custoTotal;
+  });
+  readonly percentualAtual = computed(() => this.resultadoAtual() !== null && this.resumoAtual().custoTotal > 0
+    ? this.resultadoAtual()! / this.resumoAtual().custoTotal * 100 : null);
+  readonly composicao = computed(() => this.posicoesAtuais()
+    .filter(p => Number.isFinite(Number(p.custoTotal)) && Number(p.custoTotal) > 0)
+    .map(p => ({ nome: p.simbolo, valor: Number(p.custoTotal), cor: corAtivo(p.simbolo) }))
+    .sort((a, b) => b.valor - a.valor || a.nome.localeCompare(b.nome)));
+  readonly serieCustoCompleta = computed(() => evolucaoCusto(this.transacoes(), this.moedaAtual()));
+  readonly serieCusto = computed(() => {
+    const pontos = this.serieCustoCompleta();
+    if (this.periodo() === 'TUDO') return pontos;
+    const inicio = new Date();
+    if (this.periodo() === '1A') inicio.setFullYear(inicio.getFullYear() - 1);
+    else inicio.setMonth(inicio.getMonth() - (this.periodo() === '1M' ? 1 : 3));
+    return pontos.filter(p => p.data >= inicio.getTime());
   });
 
   ngOnInit() { this.carregar(); }
@@ -127,10 +167,17 @@ export class CarteiraPage implements OnInit {
   }
 
   moeda(posicao: Posicao) { return posicao.moeda ?? 'BRL'; }
-  cotacaoAtual(posicao: Posicao) { return this.cotacoes().get(posicao.simbolo)?.cotacaoAtual ?? null; }
+  cotacaoAtual(posicao: Posicao) {
+    const cotacao = this.cotacoes().get(posicao.simbolo);
+    return cotacao && (cotacao.moeda ?? 'BRL') === this.moeda(posicao)
+      && Number.isFinite(Number(cotacao.cotacaoAtual)) && Number(cotacao.cotacaoAtual) > 0
+      ? Number(cotacao.cotacaoAtual) : null;
+  }
   valorAtual(posicao: Posicao) { const cotacao = this.cotacaoAtual(posicao); return cotacao === null ? null : Number(posicao.quantidade) * cotacao; }
   lucroAtual(posicao: Posicao) { const valor = this.valorAtual(posicao); return valor === null ? null : valor - Number(posicao.custoTotal); }
   parametrosVenda(posicao: Posicao) { return { simbolo: posicao.simbolo, tipo: 'VENDA', mercado: this.moeda(posicao) === 'USD' ? 'USA' : 'BR' }; }
+  selecionarMoeda(moeda: string) { if (this.moedasDisponiveis().includes(moeda)) this.moedaSelecionada.set(moeda); }
+  cifra(moeda: string) { return moeda === 'BRL' ? 'R$' : moeda === 'USD' ? 'US$' : moeda; }
 
   private calcularExtrato(transacoes: Transacao[]): LinhaExtrato[] {
     const estados = new Map<string, { quantidade: number; custo: number }>();

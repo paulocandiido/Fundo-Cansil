@@ -1,4 +1,8 @@
-export interface Usuario { id: number; nome: string; email: string }
+export type Papel = 'ADMIN' | 'USER';
+export interface Usuario { id: number; nome: string; email: string; papel?: Papel }
+export interface UsuarioAdministrado extends Usuario { papel: Papel; ativo: boolean }
+export interface UsuarioCriacao { nome: string; email: string; cpf: string; senha: string; papel: Papel }
+export interface UsuarioEdicao { nome: string; email: string; papel: Papel; ativo: boolean }
 export interface Credenciais { email: string; senha: string }
 export interface Cadastro extends Credenciais { nome: string; cpf: string }
 export interface TokenResponse { token: string; tipo: string; expiraEmSegundos: number }

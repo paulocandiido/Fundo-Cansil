@@ -8,6 +8,14 @@
 *.backup
 *.pem
 *.key
+*.p12
+*.pfx
+*.jks
+/.postman/
+/outputs/
+/frontend-para-testes.zip
+/cansil/docs/aulas/evidencias-aula15/
+/cansil/docs/postman/verificacao-*/
 
 # Dependencias e arquivos gerados
 node_modules/

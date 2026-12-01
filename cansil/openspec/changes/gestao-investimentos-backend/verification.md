@@ -1,7 +1,7 @@
 # Verificação em 02/09/2026
 
 - `mvnw.cmd -q clean test`: código de saída 0; 124 testes, zero erros, zero falhas, zero ignorados.
-- Executado na cópia atualizada `C:\Users\prcan\AppData\Local\Temp\cansil-clean-verify`, devido à restrição de exclusão de arquivos gerados no OneDrive. Nenhuma ACL foi alterada.
+- Executado na cópia atualizada `%TEMP%\cansil-clean-verify`, devido à restrição de exclusão de arquivos gerados no OneDrive. Nenhuma ACL foi alterada.
 - H2 em modo PostgreSQL; Liquibase aplicado e Hibernate em `validate`.
 - Cobertura inclui legado, cadastro/JWT, DTOs, constraints, isolamento, compras/vendas, operação retroativa, cálculo/avaliação, contratos HTTP e cadeia de fallback pela API.
 - Provedores simulados: nenhum token real ou chamada às APIs externas foi necessário.

@@ -2,12 +2,13 @@ import { inject, Injectable, InjectionToken } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { catchError, Observable, switchMap, tap, throwError, timeout } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { Avaliacao, Cadastro, Consulta, ConsultaCnpj, Corretora, Cotacao, Credenciais, NovaCorretora, NovaTransacao, PaginaAtivos, Posicao, PosicaoCorretora, TokenResponse, Transacao, Usuario } from './modelos';
+import { Avaliacao, Cadastro, Consulta, ConsultaCnpj, Corretora, Cotacao, Credenciais, NovaCorretora, NovaTransacao, PaginaAtivos, Posicao, PosicaoCorretora, TokenResponse, Transacao, Usuario, UsuarioAdministrado, UsuarioCriacao, UsuarioEdicao } from './modelos';
 import { Sessao } from './sessao';
 
 export const API_URL = new InjectionToken<string>('API_URL', { providedIn: 'root', factory: () => environment.apiUrl });
+export const MENSAGEM_ULTIMO_ADMINISTRADOR = 'O sistema deve manter pelo menos um administrador ativo. Cadastre ou ative outro administrador antes de alterar esta conta.';
 export class ErroApi extends Error {
-  constructor(readonly status: number, message: string, readonly resultadoIncerto = false) { super(message); }
+  constructor(readonly status: number, message: string, readonly resultadoIncerto = false, readonly codigo?: string) { super(message); }
 }
 
 @Injectable({ providedIn: 'root' })
@@ -26,7 +27,12 @@ export class Api {
       catchError(erro => { this.sessao.limpar(); return throwError(() => erro); }),
     );
   }
-  me() { return this.pedido<Usuario>('GET', '/api/usuarios/me'); }
+  me() { return this.pedido<Usuario>('GET', '/api/auth/me'); }
+  usuarios() { return this.pedido<UsuarioAdministrado[]>('GET', '/api/usuarios'); }
+  usuario(id: number) { return this.pedido<UsuarioAdministrado>('GET', '/api/usuarios/' + id); }
+  criarUsuario(dados: UsuarioCriacao) { return this.pedido<UsuarioAdministrado>('POST', '/api/usuarios', dados); }
+  atualizarUsuario(id: number, dados: UsuarioEdicao) { return this.pedido<UsuarioAdministrado>('PUT', '/api/usuarios/' + id, dados); }
+  alterarSenhaUsuario(id: number, senha: string) { return this.pedido<void>('PUT', '/api/usuarios/' + id + '/senha', { senha }); }
   carteira() { return this.pedido<Posicao[]>('GET', '/api/carteira'); }
   carteiraPorCorretora() { return this.pedido<PosicaoCorretora[]>('GET', '/api/carteira/corretoras'); }
   corretoras() { return this.pedido<Corretora[]>('GET', '/api/corretoras'); }
@@ -77,11 +83,19 @@ export class Api {
           mensagens[409] = 'Este CNPJ já está cadastrado na sua conta. Utilize a corretora existente.';
           mensagens[503] = 'A consulta cadastral está indisponível. Tente novamente mais tarde.';
         }
-        const incerto = ((method === 'POST' && (path === '/api/transacoes' || path === '/api/corretoras')) || (method === 'DELETE' && path.startsWith('/api/corretoras/'))) && (status === 0 || status >= 500 || (status >= 200 && status < 300));
+        const administracao = path.startsWith('/api/usuarios');
+        const ultimoAdministrador = administracao && status === 409 && erro instanceof HttpErrorResponse
+          && erro.error?.code === 'ULTIMO_ADMINISTRADOR';
+        if (administracao) {
+          mensagens[403] = 'Sua conta não tem permissão para gerenciar usuários.';
+          mensagens[404] = 'Usuário não encontrado. Atualize a lista.';
+          mensagens[409] = ultimoAdministrador ? MENSAGEM_ULTIMO_ADMINISTRADOR : 'Já existe uma conta com esse e-mail ou CPF.';
+        }
+        const incerto = ((method === 'POST' && (path === '/api/transacoes' || path === '/api/corretoras')) || (method === 'DELETE' && path.startsWith('/api/corretoras/')) || (administracao && (method === 'POST' || method === 'PUT'))) && (status === 0 || status >= 500 || (status >= 200 && status < 300));
         const mensagem = incerto
-          ? (path.startsWith('/api/corretoras') ? 'Não foi possível confirmar a alteração. Atualize e confira a lista de corretoras antes de tentar novamente.' : 'Não foi possível confirmar o registro. A operação pode ter sido gravada. Atualize e confira o histórico antes de reenviar.')
+          ? (administracao ? 'Não foi possível confirmar a alteração. Atualize a lista de usuários antes de tentar novamente.' : path.startsWith('/api/corretoras') ? 'Não foi possível confirmar a alteração. Atualize e confira a lista de corretoras antes de tentar novamente.' : 'Não foi possível confirmar o registro. A operação pode ter sido gravada. Atualize e confira o histórico antes de reenviar.')
           : mensagens[status] ?? 'O servidor não conseguiu concluir a solicitação. Tente novamente.';
-        return throwError(() => new ErroApi(status, mensagem, incerto));
+        return throwError(() => new ErroApi(status, mensagem, incerto, ultimoAdministrador ? 'ULTIMO_ADMINISTRADOR' : undefined));
       }),
     );
   }

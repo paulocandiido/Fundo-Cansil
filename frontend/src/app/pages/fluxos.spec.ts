@@ -27,8 +27,8 @@ describe('Telas e proteção de navegação', () => {
     const fixture = TestBed.createComponent(LoginPage);
     await fixture.whenStable();
     expect(fixture.nativeElement.textContent).toContain('Bem-vindo de volta ao Fundo Cansil.');
-    const telas = routes.filter((route) => route.component);
-    expect(telas).toHaveLength(6);
+    const telas = routes.filter((route) => route.component || route.loadComponent);
+    expect(telas).toHaveLength(7);
     for (const tela of telas) expect(tela.title).toMatch(/ \| Fundo Cansil$/);
   });
   function entrar() { const sessao = TestBed.inject(Sessao); sessao.definirToken('teste'); sessao.identificar({ id: 1, nome: 'Teste', email: 'teste@example.invalid' }); }

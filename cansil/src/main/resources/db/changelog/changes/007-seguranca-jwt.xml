@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+
+    <changeSet id="012-adicionar-papel-e-estado-usuario" author="codex">
+        <addColumn tableName="usuario">
+            <column name="papel" type="VARCHAR(20)" defaultValue="USER">
+                <constraints nullable="false"/>
+            </column>
+            <column name="ativo" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+
+        <dropDefaultValue tableName="usuario" columnName="papel" columnDataType="VARCHAR(20)"/>
+        <dropDefaultValue tableName="usuario" columnName="ativo" columnDataType="BOOLEAN"/>
+
+        <rollback>
+            <dropColumn tableName="usuario" columnName="ativo"/>
+            <dropColumn tableName="usuario" columnName="papel"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

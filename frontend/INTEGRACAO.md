@@ -1,8 +1,23 @@
 # Fundo Cansil — Frontend Angular
 
-Entrega de 08/09/2026: corretoras sem restrição de mercado, moeda derivada automaticamente do mercado e horário automático nas operações. Excluir uma corretora também exclui permanentemente suas compras, vendas e posições. Docker atualizado; 69 testes Angular aprovados.
+Atualização de 19/11/2026: interface renovada nas sete páginas, com fundo preto/grafite, navegação lateral, indicadores, gráficos e cores para distinguir ativos, resultados e perfis. Os contratos HTTP, as regras de acesso e o backend foram preservados.
 
 Implementado em Angular 22 com componentes standalone, formulários reativos, rotas e HttpClient. Interface em português, adaptável a telas pequenas, com navegação por teclado, rótulos de campos e mensagens de carregamento/erro.
+
+## Interface e gráficos
+
+- Carteira: patrimônio e resultado após consulta explícita de cotações, custo das posições, composição por ativo, evolução do custo investido e extrato. As posições são consolidadas por ativo; o extrato identifica a corretora de cada operação.
+- Compras e vendas: formulário com resumo, moeda automática por mercado e histórico ao lado. Selecionar um ativo continua preenchendo o preço unitário quando a fonte fornece uma cotação válida.
+- Cotações: preço consultado, informações do ativo, posição própria e gráfico das consultas salvas na conta.
+- Corretoras: instituições e participação pelo custo das posições, com cadastro por CNPJ.
+- Usuários: indicadores de acesso, filtros e editor administrativo, mantendo a proteção do último administrador ativo.
+- Login e cadastro: composição visual com ilustração decorativa, validações e controle local para mostrar/ocultar senha.
+
+Os gráficos usam dados disponíveis na API atual. A evolução da carteira representa o **custo remanescente após cada operação**, com as vendas baixando o custo médio; não representa a rentabilidade histórica de mercado. A composição usa o custo das posições atuais. Os gráficos de preços usam o **histórico de consultas desta conta**, ordenado por data e separado por ativo e moeda. Uma única consulta aparece como ponto; sem registros, aparece um estado vazio. BRL e USD não são somados nem convertidos.
+
+Não foram acrescentados candles, volume de negociação, variação diária de mercado ou séries históricas artificiais. Esses recursos exigem dados adicionais do backend/provedor. A arte das telas públicas é decorativa e não mostra preços reais. Entrar nas páginas não inicia consultas automáticas aos provedores de cotação.
+
+As rotas carregam seus componentes sob demanda. Ícones, badges e gráficos são componentes SVG locais, sem nova biblioteca externa. No celular, a navegação vira um menu recolhível e tabelas extensas mantêm a rolagem dentro do próprio painel.
 
 ## Executar tudo no Docker
 
@@ -20,7 +35,7 @@ Abra `http://127.0.0.1:4200`. O Nginx serve o Angular compilado e encaminha `/ap
 O frontend não tem hot reload no Docker. Depois de alterar a interface:
 
 ```powershell
-docker compose up -d --build frontend
+docker compose up -d --no-deps --build --wait frontend
 ```
 
 Para reiniciar somente um serviço, use `docker compose restart frontend` (ou `backend`/`postgres`). Reiniciar o banco interrompe temporariamente as requisições; os dados permanecem no volume. Nunca use `docker compose down -v` nem apague o volume histórico `cansil_postgres_data`: seu nome físico foi preservado de propósito, não é uma marca exibida no site. Uma instalação nova precisa configurar/criar seu próprio volume conforme o guia do backend.
@@ -49,7 +64,7 @@ As dependências já foram instaladas nesta máquina; para uso diário basta `np
 
 1. Abra `/cadastro`, preencha nome, e-mail, CPF, senha e confirmação.
 2. Após cadastrar, entre em `/login` com a conta criada.
-3. `/carteira` abre na visão por corretora com Ativo, Corretora, Quantidade, Valor investido, Preço médio e Cotação atual; permite alternar para a visão consolidada.
+3. `/carteira` apresenta indicadores, gráficos e posições consolidadas por ativo, com quantidade, preço médio, investido, cotação, valor atual e resultado.
 4. `/corretoras` consulta CNPJ e exibe razão social não editável, sem escolha de mercado; permite remover corretoras mediante confirmação.
 5. `/operacoes` seleciona mercado, corretora e ativo. O mercado BR define BRL e o mercado USA define USD automaticamente; a corretora pode operar nos dois.
 6. `/cotacoes` busca por código exato do ativo, como PETR4, e mostra fonte e histórico das consultas. Não há pesquisa por nome de empresa/autocomplete no contrato atual.
@@ -92,7 +107,7 @@ O Nginx usa a porta interna 8080 sem usuário root. Resolve o backend novamente 
 
 Nunca copie o `.env` do backend para cá. Senha do PostgreSQL, JWT_SECRET e chaves brapi/Alpha/HG não pertencem ao frontend. Nenhuma chave de provedor foi adicionada.
 
-Rotas consumidas: POST `/api/auth/cadastro`, POST `/api/auth/login`, GET `/api/usuarios/me`, GET/POST `/api/corretoras`, DELETE `/api/corretoras/{id}`, GET `/api/corretoras/cnpj/{cnpj}`, GET `/api/ativos`, GET `/api/carteira`, GET `/api/carteira/corretoras`, POST/GET `/api/transacoes`, GET `/api/cotacoes/{simbolo}`, GET `/api/cotacoes/historico` e GET `/api/carteira/avaliacao`. Esta última alimenta o botão “Atualizar cotações” dentro da carteira; não existe mais uma página separada de avaliação.
+Rotas consumidas: POST `/api/auth/cadastro`, POST `/api/auth/login`, GET `/api/auth/me`, GET/POST `/api/corretoras`, DELETE `/api/corretoras/{id}`, GET `/api/corretoras/cnpj/{cnpj}`, GET `/api/ativos`, GET `/api/carteira`, GET `/api/carteira/corretoras`, POST/GET `/api/transacoes`, GET `/api/cotacoes/{simbolo}`, GET `/api/cotacoes/historico` e GET `/api/carteira/avaliacao`. Esta última alimenta o botão “Atualizar cotações” dentro da carteira; não existe mais uma página separada de avaliação.
 
 ## Segurança e limites
 
@@ -102,6 +117,11 @@ Rotas consumidas: POST `/api/auth/cadastro`, POST `/api/auth/login`, GET `/api/u
 - Em compras/vendas, se o histórico responder 401 durante um registro, o retorno ao login aguarda o POST terminar, sem cancelá-lo ou repeti-lo. Uma resposta antiga do histórico também trata expiração, mas não elimina uma nova sessão com outro token.
 - Requisições não usam cookies cross-origin nem repetição automática. Cadastro duplicado retorna mensagem de conflito. Cotações e avaliação não são atualizadas automaticamente, para evitar consumo contínuo das cotas externas.
 - Senhas respeitam o limite de 72 bytes UTF-8 do BCrypt. CPF segue a validação de formato do backend, não dos dígitos verificadores.
+- Contas com `papel: ADMIN` recebido de `/api/auth/me` exibem “Administrador” abaixo do nome no cabeçalho. Contas `USER` exibem apenas o nome; a autorização das operações continua sendo validada pelo backend.
+- A aba **Usuários** (`/usuarios`) é exclusiva de `ADMIN`, com listagem, filtros, criação de contas `USER`/`ADMIN`, edição cadastral, ativação/desativação e redefinição de senha em formulário separado. Mudanças de acesso exigem confirmação. A API também valida o papel; esconder o menu não substitui a autorização no servidor.
+- O último administrador ativo tem perfil e situação bloqueados na edição, com orientação para cadastrar ou ativar outro ADMIN primeiro. Administradores inativos não contam como substitutos. Nome, e-mail e senha continuam editáveis. A API retorna 409 com `code: "ULTIMO_ADMINISTRADOR"` caso outra sessão deixe a lista desatualizada; o frontend mostra uma mensagem local e atualiza a lista sem reenviar.
+- Contas administrativas não ganham acesso às carteiras de outras pessoas. O cadastro público e as operações financeiras próprias permanecem disponíveis para `USER`.
+- Use a tela de usuários para alterações posteriores de nome, e-mail ou senha. O `.env` continua sendo apenas a configuração de criação inicial do administrador.
 - Erros externos não são inseridos como HTML nem reproduzidos integralmente. O usuário recebe mensagens locais por status.
 - A carteira exibe os valores recebidos, sem recalcular preço médio/custo. Cotações anteriores são limpas antes de uma nova tentativa e as posições permanecem em falha. O horário exibido é do recebimento local, não horário de mercado ou garantia de tempo real.
 - Publicação na internet não foi realizada. Exige HTTPS, URL pública de API, CORS restrito à origem publicada, revisão do legado público e demais cuidados descritos na entrega do backend.
@@ -109,9 +129,10 @@ Rotas consumidas: POST `/api/auth/cadastro`, POST `/api/auth/login`, GET `/api/u
 ## Organização
 
 - `src/app/core`: contratos, cliente HTTP, sessão, proteção de rotas e validadores.
-- `src/app/pages`: login, cadastro, corretoras, carteira, operações, cotações e avaliação.
+- `src/app/pages`: login, cadastro, corretoras, carteira, operações, cotações e usuários.
+- `src/app/shared`: ícones, identidade visual de ativos, gráficos SVG e transformação dos registros para os gráficos.
 - `src/app/app.routes.ts`: rotas e títulos das páginas.
-- `src/theme.css` e `src/operacoes.css`: cores, tipografia, formulários, tabelas e layout responsivo.
+- `src/theme.css` e os estilos de cada página em `src/*.css`: cores, tipografia, formulários, tabelas e layout responsivo.
 - `src/environments/environment.ts`: URL pública do backend.
 - `src/environments/environment.docker.ts`: conexão same-origin usada apenas no build Docker.
 - `Dockerfile`, `.dockerignore` e `nginx/`: compilação em duas etapas, exclusões de arquivos locais e servidor/proxy de execução.
@@ -119,6 +140,12 @@ Rotas consumidas: POST `/api/auth/cadastro`, POST `/api/auth/login`, GET `/api/u
 A pasta `frontend` é irmã de `cansil`. O versionamento do projeto completo fica na raiz `GestaoAcoes`, incluindo frontend, backend e documentação, no repositório [Fundo-Cansil](https://github.com/paulocandiido/Fundo-Cansil), branch `main`.
 
 ## Verificação
+
+Em **19/11/2026**, a renovação visual passou nos **125 testes Angular em 12 arquivos**. O build de produção terminou sem avisos de tamanho, com **360,13 kB iniciais** (estimativa de transferência: 92,44 kB). O build `production,docker` foi publicado apenas no serviço `frontend`, usando `--no-deps`.
+
+A conferência em navegador real incluiu login com a conta administrativa existente, as cinco páginas autenticadas, cadastro público, moeda automática BR/USA, a edição bloqueada do último administrador ativo e saída da sessão. Foram conferidas as versões de celular da carteira, operações, administração e cadastro em 390 × 844; as tabelas usam rolagem interna. Nenhum cadastro, alteração administrativa, exclusão, operação financeira ou consulta a provedor externo foi executado durante essa conferência. Os casos com posições, gráficos preenchidos e falhas de API são cobertos por testes com HTTP simulado; a conta administrativa utilizada na inspeção tem carteira vazia.
+
+Os 279 arquivos do backend comparados com o início desta entrega mantiveram os mesmos hashes. Backend e PostgreSQL continuaram saudáveis, com os mesmos IDs e horários de início; as contagens permaneceram em 2 usuários, 1 administrador ativo, 6 transações e 7 corretoras. As sete rotas do Angular e `/healthz` responderam 200; `/api/auth/me` sem token respondeu 401 pelo proxy, como esperado. Evidências locais em `outputs/frontend-implementacao-20261118`, incluindo logs, comparação de hashes e capturas de tela.
 
 Em **07/09/2026**, a mudança de marca/Docker passou nos **64 testes Angular** em 7 arquivos. Foram compilados os modos `production,docker` (401,26 kB iniciais), produção padrão (401,29 kB) e desenvolvimento (1,80 MB). O artefato Docker contém a marca Fundo Cansil e não contém a URL local `localhost:8080` nem o nome interno `backend:8080`; os outros dois builds preservam a API local. Os testes novos verificam marca, títulos, login e autenticação com URL same-origin. A validação OpenSpec estrita também passou. Configuração Nginx e integração dos contêineres devem ser conferidas nas evidências desta mudança: `openspec/changes/docker-fundo-cansil/verification.md`.
 

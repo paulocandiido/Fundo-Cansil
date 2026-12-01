@@ -112,10 +112,11 @@ public final class ProdutoMapper {
     public static void copyToEntity(ProdutoDTO dto, Produto target, GrupoProduto grupoProduto) {
         if (dto == null || target == null) return;
 
+        Status status = Status.toEnum(dto.getStatus());
         target.setDescricao(trim(dto.getDescricao()));
         target.setCodigoBarra(trim(dto.getCodigoBarra()));
         target.setGrupoProduto(grupoProduto);
-        target.setStatus(Status.toEnum(dto.getStatus()));
+        target.setStatus(status);
         target.setValorUnitario(dto.getValorUnitario());
         target.setSaldoEstoque(dto.getSaldoEstoque());
         // NÃO setar target.setValorEstoque(...);

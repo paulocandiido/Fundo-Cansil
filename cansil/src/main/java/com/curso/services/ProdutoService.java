@@ -172,12 +172,15 @@ public class ProdutoService {
 
         produtoDTO.setIdProduto(id);
         try{
-            produto = ProdutoMapper.toEntity(produtoDTO,grupoProduto);
+            ProdutoMapper.copyToEntity(produtoDTO, produto, grupoProduto);
         } catch (IllegalArgumentException ex){
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage());
         }
 
-        return ProdutoMapper.toDto(produtoRepo.save(produto));
+        Produto salvo = produtoRepo.save(produto);
+        // O callback de persistência recalcula o estoque antes de montar a resposta.
+        produtoRepo.flush();
+        return ProdutoMapper.toDto(salvo);
     }
 
     @Transactional
